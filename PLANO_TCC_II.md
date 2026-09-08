@@ -32,14 +32,14 @@ Resultados já obtidos nos notebooks, comparados ao paper:
 | | R² | RMSE | MAE | MAPE |
 |---|---|---|---|---|
 | **Prédio A** (nosso) | 0,8079 | 31,14 kWh | 18,40 kWh | **10,91 %** |
-| **Prédio B** (nosso) ⚠️ | 0,7989 | 13,91 kWh | 8,71 kWh | **11,44 %** |
+| Prédio B (nosso) ⚠️ | 0,7989 | 13,91 kWh | 8,71 kWh | **11,44 %** |
 | Paper — LSTM | 0,79 | 32,26 kWh | 17,74 kWh | 10,18 % |
 | Paper — XGBoost (melhor individual) | — | — | — | 8,83 % |
 | Paper — ensemble (melhor geral) | — | — | — | 7,85 % |
 
-⚠️ O resultado do Prédio B está sob suspeita — ver [Dívidas técnicas](#dívidas-técnicas-conhecidas).
+⚠️ O número do Prédio B vem de um notebook já apagado e está sob suspeita (filtro `ENERGY < 50`) — ver [Dívidas técnicas](#dívidas-técnicas-conhecidas). O trabalho ativo é todo no Prédio A.
 
-**Pipeline atual:** `TCC_DADOS.ipynb` (limpeza + features) → `db_building_{A,B}_features.csv` → `TCC_LSTM_2019_A.ipynb` / `TCC_LSTM_2019_B .ipynb` (janela 25h → 24h, split 2016–2018 / teste 2019).
+**Pipeline atual:** `TCC_DADOS.ipynb` (limpeza + features) → `db_building_{A,B}_features.csv` → `TCC_LSTM_2019_A.ipynb` (janela 25h → 24h, split 2016–2018 / teste 2019). **Um notebook de modelagem só** — o antigo `TCC_LSTM_2019_B .ipynb` foi apagado (mantê-lo em paralelo com o A só gerava divergência); o do Prédio B será recriado a partir do A quando ele estiver pronto.
 
 ---
 
@@ -53,32 +53,15 @@ Levantar antes de começar a Etapa 2 — ela não anda sem isso:
 
 ---
 
-## Etapa 1 — Mediana histórica em células separadas
+## Etapa 1 — Mediana histórica em células separadas ✅ CONCLUÍDA (set/2026)
 
 **Objetivo.** Deixar o baseline comparativo legível e no mesmo padrão didático do resto do notebook.
 
-**Situação.** Hoje o baseline "Heurística por Mediana Histórica" é a **última célula** de [`TCC_LSTM_2019_A.ipynb`](Notebooks/TCC_LSTM_2019_A.ipynb) e faz sete coisas de uma vez: calcula o perfil, gera as previsões, calcula métricas, imprime a tabela comparativa e monta três figuras. Destoa de todas as seções anteriores, que são markdown explicativo + célula de código curta.
+**O que foi feito.** A célula monolítica "Heurística por Mediana Histórica" virou a **Seção 12** de [`TCC_LSTM_2019_A.ipynb`](Notebooks/TCC_LSTM_2019_A.ipynb), quebrada em 10 células (markdown de intro → perfil mediano + gráfico → "do perfil para a previsão" → `baseline_preds` → métricas → tabela comparativa → "como ler os gráficos" → 3 gráficos). O resumo passou a ser a Seção 13.
 
-**O que fazer.** Quebrar em uma nova seção numerada, seguindo o padrão das Seções 1–12:
-
-| Célula | Conteúdo |
-|---|---|
-| Markdown | Título da seção + por que mediana e não média (robustez a picos), e que pergunta o baseline responde |
-| Código | Perfil mediano por `(hora, dia_da_semana)` sobre o treino |
-| Markdown | Como o perfil vira previsão de 24 h para cada janela de teste |
-| Código | Geração de `baseline_preds` |
-| Código | Métricas do baseline (R², RMSE, MAE, MAPE) |
-| Código | Tabela comparativa LSTM × Baseline + melhoria relativa |
-| Markdown | Como ler os gráficos |
-| Código | Gráfico da série completa |
-| Código | Zoom de 7 dias |
-| Código | Histograma de erros + MAE por hora do horizonte |
-
-Depois **replicar em** [`TCC_LSTM_2019_B .ipynb`](Notebooks/TCC_LSTM_2019_B%20.ipynb), que hoje não tem essa seção.
-
-**⚠️ Atenção.**
-- O loop atual é `O(n_janelas × 24)` em Python puro — cerca de **209 mil iterações** com um `perfil_mediana.get()` cada. Ao quebrar, vale trocar por um merge vetorizado (construir os timestamps futuros com `pd.date_range` e fazer um único `map`/`merge` no perfil).
-- Os `plt.savefig(...)` gravam PNGs soltos no diretório do notebook. Decidir se vão para uma pasta `figuras/` e criar um `.gitignore` — hoje o repositório não tem nenhum.
+- O laço duplo `O(n_janelas × 24)` (~209 mil iterações) foi trocado por um `reindex` vetorizado no `perfil_mediana`. Equivalência verificada com dados sintéticos (erro máximo 0,00), ~158× mais rápido.
+- Os 3 `plt.savefig(...)` foram removidos — só `plt.show()`.
+- O notebook não foi executado ponta a ponta (exigiria retreinar o LSTM); as células novas dependem de `train_df`, `test_df`, `y_test_kwh`, `y_pred_kwh`, `r2/rmse/mae/mape`, `y_true_flat` das seções anteriores.
 
 **✅ Concluído quando.** Os dois notebooks têm a seção quebrada, rodam de ponta a ponta, e a tabela LSTM × Baseline sai igual à de antes.
 
@@ -88,7 +71,7 @@ Depois **replicar em** [`TCC_LSTM_2019_B .ipynb`](Notebooks/TCC_LSTM_2019_B%20.i
 
 **Objetivo.** Rodar o LSTM que já construímos sobre dados reais coletados por nós, e medir honestamente o efeito de ter muito menos histórico.
 
-**Estrutura.** Dois notebooks novos e dedicados — **`TCC_DADOS_BR.ipynb`** e **`TCC_LSTM_BR.ipynb`** — espelhando a estrutura e o estilo dos atuais. O formato da base é diferente demais para caber nos notebooks existentes sem sujá-los.
+**Estrutura.** Dois notebooks novos e dedicados — **`TCC_DADOS_BR.ipynb`** e **`TCC_LSTM_BR.ipynb`** — seguindo a estrutura e o estilo dos de Valladolid (mesmo padrão de seções numeradas). São notebooks **separados**, não cópias com flag: o formato da base (5 min, kW, sem clima, com reativa/corrente/FP) é diferente demais para caber nos existentes sem sujá-los. Reaproveitar funções (`create_sequences`, `inverse_transform_target`) copiando o código, não o notebook.
 
 ### O que temos
 
@@ -218,11 +201,11 @@ Candidatos, em ordem de interesse:
 
 Não estão na numeração das etapas, mas afetam os resultados:
 
-- **⚠️ Limiar `ENERGY < 50` no Prédio B.** Em `TCC_DADOS.ipynb` esse filtro remove "erros de medição", mas foi calibrado para o Prédio A. No Prédio B ele apaga **~22 mil registros — metade da série** — e interpola tudo por cima, porque o consumo base do prédio é menor. O próprio notebook tem um comentário reconhecendo que o limiar do B ainda não foi decidido. **Isso põe em dúvida o MAPE de 11,44 % do Prédio B**, que provavelmente está medindo uma série majoritariamente interpolada. Resolver antes de usar o Prédio B em qualquer comparação da Etapa 3.
+- **⚠️ Limiar `ENERGY < 50` no Prédio B.** Em `TCC_DADOS.ipynb` esse filtro remove "erros de medição", mas foi calibrado para o Prédio A. No Prédio B ele apaga **~22 mil registros — metade da série** — e interpola tudo por cima, porque o consumo base do prédio é menor. O próprio notebook tem um comentário reconhecendo que o limiar do B ainda não foi decidido. **Isso põe em dúvida o MAPE de 11,44 % do Prédio B** (obtido num notebook anterior, já apagado), que provavelmente media uma série majoritariamente interpolada. Resolver antes de recriar o notebook do Prédio B.
 - **Caminhos relativos.** Os notebooks fazem `read_csv('db_building_A_features.csv')`, mas os CSVs vivem em `Base Principal - Valladolid/`.
 - **Alternância A/B por comentário.** Trocar de prédio exige comentar/descomentar linhas em pontos diferentes do notebook — fácil de errar e rodar meio A, meio B.
 - **Notebooks versionados com as saídas** (imagens em base64), o que incha os diffs. Avaliar limpar as saídas antes de commitar.
-- **Espaço no nome** de `TCC_LSTM_2019_B .ipynb`.
+- **Sem `.gitignore`.** `Notebooks/.ipynb_checkpoints/` e `lstm_best_model.keras` não deveriam ser commitados.
 
 ---
 

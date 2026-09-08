@@ -27,12 +27,15 @@ Não há build, lint ou testes. O "teste" é rodar o notebook de ponta a ponta e
 ## Pipeline de dados (ordem de execução)
 
 1. **`Notebooks/TCC_DADOS.ipynb`** — pré-processamento. Lê `db_building_A.csv` ou `db_building_B.csv` (alternável por linha comentada). Faz: remoção de duplicatas de timestamp (horário de verão europeu → média dos 2 valores), reindex horário completo (2016-01-01 → 2020-12-31), interpolação temporal das contínuas + ffill das diárias, remoção de "erros de medição" (`ENERGY < 50`), e criação de features de calendário (`hour`, `day_of_week`, `month`, `is_weekend` + codificação cíclica seno/cosseno). Exporta `*_clean.csv` e `*_features.csv`.
-2. **`Notebooks/TCC_LSTM_2019_A.ipynb`** — notebook **principal**. LSTM sobre `db_building_A_features.csv`.
-3. **`Notebooks/TCC_LSTM_2019_B .ipynb`** — cópia do principal apontada para `db_building_B_features.csv` (note o espaço no nome do arquivo). Deve ser mantido em paridade estrutural com o A.
+2. **`Notebooks/TCC_LSTM_2019_A.ipynb`** — **único notebook de modelagem**. LSTM sobre `db_building_A_features.csv`.
 
-### Alternância Prédio A / Prédio B
+### Um notebook só — não recriar o notebook do Prédio B
 
-Feita **manualmente comentando/descomentando** o `pd.read_csv(...)` e os `output_path`. Não há parâmetro central. Ao editar um notebook, verifique qual prédio está ativo antes de rodar.
+Existia um `TCC_LSTM_2019_B .ipynb` (cópia do A apontada para o Prédio B). Ele foi **apagado de propósito** (set/2026): manter dois notebooks quase idênticos gerava divergência (o B ficava sempre desatualizado). Todo o desenvolvimento acontece **só no `TCC_LSTM_2019_A.ipynb`** até ele estar 100%. Só então os autores recriam o do Prédio B a partir dele.
+
+- **Não sugira recriar o notebook do Prédio B** nem "espelhar as mudanças no B".
+- **Não duplique código em dois notebooks.** Se algo precisar rodar para os dois prédios, a solução é parametrizar dentro de um notebook só (ex.: variável `PREDIO = 'A'` no topo controlando o `read_csv`), não copiar células.
+- Para trocar de prédio hoje: mudar a linha do `pd.read_csv(...)` (e conferir qual está ativa antes de rodar).
 
 ## Convenções do modelo LSTM (não quebrar sem motivo)
 
@@ -44,9 +47,11 @@ Feita **manualmente comentando/descomentando** o `pd.read_csv(...)` e os `output
 - Arquitetura atual: `LSTM(128, return_sequences=True)` → `Dropout(0.2)` → `LSTM(64)` → `Dropout(0.2)` → `Dense(24, linear)`; `Adam(lr=1e-4)`, `loss='mse'`, `metrics=['mae']`; `epochs=100`, `batch_size=16`, `EarlyStopping(patience=15, restore_best_weights=True)` + `ModelCheckpoint('lstm_best_model.keras')`.
 - `SEED = 42` fixado em `np.random` e `tf.random`.
 
-## Estilo dos notebooks (importante para as edições pedidas)
+## Estilo dos notebooks
 
-Cada etapa é uma **célula markdown de título/explicação didática** seguida de **uma ou poucas células de código curtas**, com comentários abundantes explicando o "porquê". Ao adicionar funcionalidade (ex.: o baseline de mediana histórica, hoje concentrado numa única célula gigante em `TCC_LSTM_2019_A.ipynb`), **quebre no mesmo padrão**: markdown de seção + células pequenas por sub-etapa (cálculo do perfil, geração das previsões, métricas, gráficos), espelhando as seções numeradas existentes.
+Cada etapa é uma **célula markdown de título/explicação didática** seguida de **uma ou poucas células de código curtas**, com comentários abundantes explicando o "porquê". Ao adicionar funcionalidade, **quebre no mesmo padrão**: markdown de seção + células pequenas por sub-etapa (cálculo, geração das previsões, métricas, gráficos), espelhando as seções numeradas existentes. As seções são numeradas sequencialmente e o **resumo é sempre a última** (hoje Seção 13); insira conteúdo novo antes dele e renumere se necessário.
+
+Gráficos: só `plt.show()` para exibição inline. **Não usar `plt.savefig(...)`** — os autores não querem arquivos de imagem soltos no repo.
 
 Métricas de comparação são sempre impressas lado a lado com os valores do paper de referência.
 
@@ -58,10 +63,10 @@ Métricas de comparação são sempre impressas lado a lado com os valores do pa
 ## Armadilhas conhecidas
 
 - O filtro `ENERGY < 50` em `TCC_DADOS.ipynb` foi calibrado para o **Prédio A**. No Prédio B ele apaga ~metade da série (o consumo base é menor) e a interpola — resultado provavelmente inválido. O próprio notebook tem um comentário reconhecendo que o limiar do Prédio B ainda não foi decidido.
-- Nome do arquivo do notebook B tem um espaço antes do `.ipynb`: `TCC_LSTM_2019_B .ipynb`.
+- Não há `.gitignore`. Artefatos de execução que **não** deveriam ser commitados: `Notebooks/.ipynb_checkpoints/` e `lstm_best_model.keras` (do `ModelCheckpoint`). Os CSVs `*_features.csv` em `Base Principal - Valladolid/` **são** versionados de propósito (são a entrada do notebook de modelagem, já que o pré-processamento roda no Colab).
 
 ## Referência
 
-Mariano-Hernández et al. (2021), prédios de Valladolid. Alvos do paper (Prédio 1 / LSTM): R² 0.79, RMSE 32.26 kWh, MAE 17.74 kWh, MAPE 10.18%. Melhor modelo individual do paper: XGBoost (MAPE 8.83%); melhor ensemble: MAPE 7.85%. Resultados atuais do repo já estão próximos: Prédio A MAPE ~10.9%, Prédio B MAPE ~11.4%.
+Mariano-Hernández et al. (2021), prédios de Valladolid. Alvos do paper (Prédio 1 / LSTM): R² 0.79, RMSE 32.26 kWh, MAE 17.74 kWh, MAPE 10.18%. Melhor modelo individual do paper: XGBoost (MAPE 8.83%); melhor ensemble: MAPE 7.85%. Resultado atual do repo (Prédio A): MAPE ~10.9%. (O Prédio B, num notebook anterior já apagado, dava MAPE ~11.4%, mas sob a ressalva do filtro `ENERGY < 50`.)
 
 Repo: `github.com/LucasMonteiroSoares/TCC`.
