@@ -1,0 +1,63 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Idioma
+
+Este é um TCC de graduação brasileiro. **Todo conteúdo de notebooks (markdown, comentários, prints, títulos de gráfico) é escrito em português.** Mantenha esse padrão ao editar. As respostas ao usuário no chat também em português.
+
+## O que é este repositório
+
+TCC: **"Predição de Consumo de Energia Elétrica em Ambientes de Smart Campus Utilizando Redes Neurais LSTM"**. Não há código de aplicação — o repositório é um conjunto de **notebooks Jupyter** + bases de dados + documentos. A entrega da fase anterior (TCC I) está em `Documentos/` (artigo + pôster). A fase atual (TCC II) expande o modelo e adiciona detecção de anomalias.
+
+Não há build, lint ou testes. O "teste" é rodar o notebook de ponta a ponta e comparar as métricas (MAPE/RMSE/MAE/R²) com o paper de referência.
+
+## Ambiente
+
+- Conda env local: `tcc_env` (nome visto nos outputs). Python 3.12.
+- **TensorFlow 2.10** (versão fixa — a API `tensorflow.keras` e `input_shape` no `LSTM` dependem disso; não "modernize" para Keras 3 sem o usuário pedir).
+- Instalação usada nos notebooks: `%pip install tensorflow scikit-learn pandas numpy matplotlib seaborn`
+- Os notebooks foram rodados em máquinas diferentes (Anaconda em `C:\` e `D:\`, e Colab para `TCC_DADOS`). Caminhos de arquivo nos notebooks são **relativos ao diretório do notebook** (`Notebooks/`), mas os CSVs de dados moram em `Base Principal - Valladolid/`. Ao rodar, copie/aponte os CSVs para junto do notebook ou ajuste o path.
+- Os notebooks são versionados **com as saídas** (incluindo imagens base64 grandes). Ao inspecionar via `Read`, saídas grandes aparecem truncadas.
+
+## Pipeline de dados (ordem de execução)
+
+1. **`Notebooks/TCC_DADOS.ipynb`** — pré-processamento. Lê `db_building_A.csv` ou `db_building_B.csv` (alternável por linha comentada). Faz: remoção de duplicatas de timestamp (horário de verão europeu → média dos 2 valores), reindex horário completo (2016-01-01 → 2020-12-31), interpolação temporal das contínuas + ffill das diárias, remoção de "erros de medição" (`ENERGY < 50`), e criação de features de calendário (`hour`, `day_of_week`, `month`, `is_weekend` + codificação cíclica seno/cosseno). Exporta `*_clean.csv` e `*_features.csv`.
+2. **`Notebooks/TCC_LSTM_2019_A.ipynb`** — notebook **principal**. LSTM sobre `db_building_A_features.csv`.
+3. **`Notebooks/TCC_LSTM_2019_B .ipynb`** — cópia do principal apontada para `db_building_B_features.csv` (note o espaço no nome do arquivo). Deve ser mantido em paridade estrutural com o A.
+
+### Alternância Prédio A / Prédio B
+
+Feita **manualmente comentando/descomentando** o `pd.read_csv(...)` e os `output_path`. Não há parâmetro central. Ao editar um notebook, verifique qual prédio está ativo antes de rodar.
+
+## Convenções do modelo LSTM (não quebrar sem motivo)
+
+- **Split temporal, nunca embaralhado**: treino = 2016–2018, teste = 2019 (`shuffle=False` no `fit`, `validation_split=0.1` pega os últimos 10% do treino).
+- **`MinMaxScaler` com `fit` só no treino** (`fit_transform` no treino, `transform` no teste) — evitar data leakage. O teste pode ficar levemente fora de [0,1], é esperado.
+- `FEATURE_COLS` é reordenado para **`ENERGY` no índice 0** (`TARGET_IDX = 0`); a desnormalização (`inverse_transform_target`) depende disso.
+- Janela deslizante: **`N_LAGS = 25`** (histórico), **`N_AHEAD = 24`** (previsão), estratégia **Direct Multi-Step** (Dense de 24 saídas, prevê o dia inteiro de uma vez).
+- Features de entrada seguem o paper: climáticas `T2M, T2M_MAX, ALLSKY` + calendário cíclico + `is_weekend, HOLIDAY` + `ENERGY`.
+- Arquitetura atual: `LSTM(128, return_sequences=True)` → `Dropout(0.2)` → `LSTM(64)` → `Dropout(0.2)` → `Dense(24, linear)`; `Adam(lr=1e-4)`, `loss='mse'`, `metrics=['mae']`; `epochs=100`, `batch_size=16`, `EarlyStopping(patience=15, restore_best_weights=True)` + `ModelCheckpoint('lstm_best_model.keras')`.
+- `SEED = 42` fixado em `np.random` e `tf.random`.
+
+## Estilo dos notebooks (importante para as edições pedidas)
+
+Cada etapa é uma **célula markdown de título/explicação didática** seguida de **uma ou poucas células de código curtas**, com comentários abundantes explicando o "porquê". Ao adicionar funcionalidade (ex.: o baseline de mediana histórica, hoje concentrado numa única célula gigante em `TCC_LSTM_2019_A.ipynb`), **quebre no mesmo padrão**: markdown de seção + células pequenas por sub-etapa (cálculo do perfil, geração das previsões, métricas, gráficos), espelhando as seções numeradas existentes.
+
+Métricas de comparação são sempre impressas lado a lado com os valores do paper de referência.
+
+## Bases de dados
+
+- **`Base Principal - Valladolid/`** — dataset do paper de referência. Dois prédios universitários em Valladolid/Espanha, horário, 2016–2020 (5 anos). `db_building_{A,B}.csv` = cru; `db_building_{A,B}_features.csv` = saída do pré-processamento (energia + clima NASA POWER + feriados + features de calendário). Prédio A ~66–459 kWh; Prédio B ~50–259 kWh.
+- **`Base Nova - Brasileira/`** — dados reais coletados (FCT). `tensão-corrente-Ala_{A,B}-FCT-limpo.txt` e `-Geral-`. Formato **diferente**: `;` como separador, vírgula decimal, data `dd/mm/aaaa`, **intervalo de 5 min**, período 22/01/2025 → 09/06/2025 (~4,5 meses, bem menor que Valladolid). Colunas: `Data;Hora;Dem.Ativa(kW);Dem.Reat.(kVAr);Tensão(kV);Corrente(A);Fat.Pot.;Fat.Carga(%)`. Contém `null` e longos trechos de zeros — precisa de limpeza/resampling próprios antes de usar no LSTM.
+
+## Armadilhas conhecidas
+
+- O filtro `ENERGY < 50` em `TCC_DADOS.ipynb` foi calibrado para o **Prédio A**. No Prédio B ele apaga ~metade da série (o consumo base é menor) e a interpola — resultado provavelmente inválido. O próprio notebook tem um comentário reconhecendo que o limiar do Prédio B ainda não foi decidido.
+- Nome do arquivo do notebook B tem um espaço antes do `.ipynb`: `TCC_LSTM_2019_B .ipynb`.
+
+## Referência
+
+Mariano-Hernández et al. (2021), prédios de Valladolid. Alvos do paper (Prédio 1 / LSTM): R² 0.79, RMSE 32.26 kWh, MAE 17.74 kWh, MAPE 10.18%. Melhor modelo individual do paper: XGBoost (MAPE 8.83%); melhor ensemble: MAPE 7.85%. Resultados atuais do repo já estão próximos: Prédio A MAPE ~10.9%, Prédio B MAPE ~11.4%.
+
+Repo: `github.com/LucasMonteiroSoares/TCC`.
