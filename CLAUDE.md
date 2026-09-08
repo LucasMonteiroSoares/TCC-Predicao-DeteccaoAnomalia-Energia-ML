@@ -6,6 +6,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Este é um TCC de graduação brasileiro. **Todo conteúdo de notebooks (markdown, comentários, prints, títulos de gráfico) é escrito em português.** Mantenha esse padrão ao editar. As respostas ao usuário no chat também em português.
 
+## Roteiro atual
+
+O plano vivo do TCC II está em [PLANO_TCC_II.md](PLANO_TCC_II.md) na raiz — objetivos, as 6 etapas com detalhe de execução, insumos pendentes e dívidas técnicas. **Leia antes de começar qualquer tarefa nova** e mantenha atualizado conforme as etapas forem concluídas.
+
 ## O que é este repositório
 
 TCC: **"Predição de Consumo de Energia Elétrica em Ambientes de Smart Campus Utilizando Redes Neurais LSTM"**. Não há código de aplicação — o repositório é um conjunto de **notebooks Jupyter** + bases de dados + documentos. A entrega da fase anterior (TCC I) está em `Documentos/` (artigo + pôster). A fase atual (TCC II) expande o modelo e adiciona detecção de anomalias.
