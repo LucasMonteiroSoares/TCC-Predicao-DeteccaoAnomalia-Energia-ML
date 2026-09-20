@@ -18,7 +18,7 @@ Não há build, lint ou testes. O "teste" é rodar o notebook de ponta a ponta e
 
 ## Ambiente
 
-- Conda env local: `tcc_env` (nome visto nos outputs). Python 3.12.
+- Conda env local: `tcc_env` (nome visto nos outputs). Python 3.10 (versão registrada nos notebooks; o TensorFlow 2.10 não tem wheel para 3.12).
 - **TensorFlow 2.10** (versão fixa — a API `tensorflow.keras` e `input_shape` no `LSTM` dependem disso; não "modernize" para Keras 3 sem o usuário pedir).
 - Instalação usada nos notebooks: `%pip install tensorflow scikit-learn pandas numpy matplotlib seaborn`
 - Os notebooks foram rodados em máquinas diferentes (Anaconda em `C:\` e `D:\`, e Colab para `TCC_DADOS`). Caminhos de arquivo nos notebooks são **relativos ao diretório do notebook** (`Notebooks/`), mas os CSVs de dados moram em `Base Principal - Valladolid/`. Ao rodar, copie/aponte os CSVs para junto do notebook ou ajuste o path.
