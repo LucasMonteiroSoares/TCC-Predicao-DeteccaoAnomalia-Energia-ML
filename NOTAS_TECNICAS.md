@@ -1,0 +1,288 @@
+# Notas Técnicas — Achados e Decisões
+
+Registro do que foi **descoberto e decidido** ao longo do trabalho, com as evidências que
+sustentam cada conclusão. Complementa os outros dois documentos:
+
+- [`CLAUDE.md`](CLAUDE.md) — como trabalhar no repositório (ambiente, convenções)
+- [`PLANO_TCC_II.md`](PLANO_TCC_II.md) — o que ainda falta fazer (as 6 etapas)
+- **este arquivo** — o que já foi feito e o que aprendemos no caminho
+
+Última atualização: **14/09/2026**.
+
+---
+
+## 1. Etapa 1 — Baseline de mediana histórica ✅
+
+A célula monolítica que calculava o baseline virou a **Seção 12** do
+`TCC_LSTM_2019_A.ipynb`, quebrada em 10 células no padrão didático do resto do notebook
+(markdown de seção → perfil mediano → previsões → métricas → tabela comparativa → 3 gráficos).
+O resumo passou a ser a Seção 13.
+
+**Otimização feita:** o laço duplo original fazia ~209 mil consultas ao perfil, uma a uma. Foi
+substituído por um `reindex` vetorizado. A equivalência foi verificada com dados sintéticos —
+resultado **idêntico** (erro máximo 0,00) e **158× mais rápido**.
+
+**Decisões:**
+- Sem `plt.savefig` — gráficos só inline (preferência dos autores).
+- O notebook do Prédio B foi **apagado de propósito**. Manter dois notebooks quase iguais gerava
+  divergência. Todo o desenvolvimento acontece no `TCC_LSTM_2019_A.ipynb`; o do Prédio B será
+  recriado a partir dele quando estiver pronto.
+- Criado `.gitignore` (checkpoints do Jupyter, modelos `.keras`).
+
+---
+
+## 2. A base brasileira (FCT/UFG) — o que ela realmente é
+
+A fonte da medição é outro TCC, em `Documentos/`:
+
+> OLIVEIRA FILHO, Rodrigo Metello de. **Painel de Visualização e Análise de Dados de Consumo de
+> Energia Elétrica no Prédio da Faculdade de Ciências e Tecnologia, utilizando o PowerBI.**
+> TCC (Engenharia Elétrica) — UFG, 2025. Orientador: Prof. Dr. Fernando Nunes Belchior.
+
+É **referência citável** para descrever a instrumentação — um ponto forte que a maioria dos
+datasets improvisados não tem.
+
+### O que cada medidor mede
+
+| Arquivo | O que é |
+|---|---|
+| `...Geral-FCT-limpo.txt` | Medidor na entrada do **Quadro Geral de Força (QGF-1)** — consumo global da edificação |
+| `...Ala_A-FCT-limpo.txt` | **Só o circuito de climatização (ar-condicionado) da Ala A** |
+| `...Ala_B-FCT-limpo.txt` | **Só o circuito de climatização da Ala B** |
+
+**As Alas não são metades do prédio** — são subsistemas de ar-condicionado, subconjuntos do
+Geral. Modelar uma Ala mudaria a pergunta de pesquisa de "prever consumo predial" para "prever
+consumo de ar-condicionado".
+
+### Instrumentação (§4.3 do TCC do Rodrigo)
+
+- Transdutores **CCK 4400**, classe de exatidão 0,5%, amostragem True RMS
+- TCs bipartidos, relação 600/5 A
+- Memória de massa de 35 dias
+- **Intervalo de integração: 15 minutos**
+- Local: **Campus Aparecida de Goiânia** (não o Setor Universitário, em Goiânia)
+
+### Escopo da medição
+
+Existe um **ramal do Restaurante Universitário derivado a montante do medidor geral** — logo,
+nem o `Geral` cobre todo o complexo faturado. Isso explica a divergência com a concessionária
+(julho/2025: medição interna 5.206,76 kWh × fatura 7.833 kWh).
+
+---
+
+## 3. Problemas encontrados nos dados
+
+### 3.1 Arquivos das Alas: descartados ❌
+
+- **`Ala_A` e `Ala_B` são byte a byte idênticos** (mesmo MD5: `16a7ac7a...`). Um dos dois é
+  exportação errada.
+- **`Ala_A` registra valores maiores que o `Geral` em 89,2% das horas**, com razão mediana de
+  **4,2×**. Fisicamente impossível: um circuito terminal não pode consumir mais que o quadro que
+  o alimenta.
+
+Sem contato com os professores para esclarecer, os dois arquivos foram **descartados**.
+Documentar essa detecção no texto é rigor metodológico, não fraqueza.
+
+### 3.2 Resolução real é 15 min, não 5
+
+O arquivo vem em passos de 5 minutos, mas os valores **só mudam nos minutos `:05`, `:20`, `:35`
+e `:50`** — cada leitura de 15 min aparece replicada 3 vezes. Confirma o que o TCC do Rodrigo
+documenta.
+
+Para a agregação horária isso é indiferente (média de 12 valores em que cada um dos 4 distintos
+aparece 3× = média dos 4). Mas **qualquer modelagem em resolução de 5 min estaria usando dados
+triplicados**.
+
+### 3.3 Trechos sem dado
+
+| Trecho | O que é |
+|---|---|
+| 22/01 → 29/01 | Medidor antes de entrar em operação (tudo zero) |
+| **03/02 12h → 06/02 23h** | **Apagão de 84 h seguidas** — longo demais para interpolar |
+| 07/02 01h → 08h | Bloco menor de 8 h |
+| Fim do arquivo | Linhas com `null` |
+
+**Solução:** recortar a série para começar em **08/02/2025**, logo após o apagão. Custa 8 dias e
+entrega uma série **sem nenhuma hora zerada**.
+
+---
+
+## 4. Validação do medidor `Geral` (sem precisar falar com ninguém)
+
+Três verificações independentes confirmam que o `Geral` é confiável:
+
+1. **Coerência física interna.** `P = √3 × V × I × FP` bate com a potência medida em **99,4% das
+   linhas** dentro de 10% (erro mediano 4,7%).
+2. **Ordem de grandeza.** Nossos meses completos dão ~3.237 kWh/mês e pico de 51,3 kW, contra
+   5.206,76 kWh e 36,60 kW publicados para julho. Mesma ordem, sem erro de escala de TC.
+3. **O dado reproduz sozinho uma política documentada em outra fonte.** O TCC do Rodrigo descreve
+   desligamento automático do ar-condicionado às **17h30 e 18h00**. O perfil de dias letivos cai
+   **60% entre 17h e 19h** — de 14,07 kWh (pico das 14h) para 1,38 kWh às 18h. Nenhuma
+   coincidência explica isso.
+
+O erro nas Alas é de exportação daqueles arquivos e **não contamina o `Geral`**.
+
+---
+
+## 5. Enriquecimento: clima e calendário
+
+### NASA POWER
+
+A base de Valladolid **também é NASA POWER**, então usamos a mesma fonte para manter as features
+comparáveis. Coordenada usada: `-16.6748, -49.2435`.
+
+> Nota: essa coordenada é da Sede Administrativa em Goiânia, e a FCT fica em Aparecida de
+> Goiânia. Decidimos **não corrigir** — os prédios são próximos e caem na mesma célula da grade
+> de reanálise (~50 km), não justificando o retrabalho.
+
+**São necessárias duas chamadas**, porque `T2M_MAX`, `T2M_MIN`, `HDD18_3`, `CDD0` e `CDD10` são
+grandezas diárias por definição e **não existem no endpoint horário** (devolve erro 422):
+
+```
+# horário (variam de hora em hora) — note o time-standard=LST para horário local
+/api/temporal/hourly/point?parameters=T2M,RH2M,PRECTOTCORR,ALLSKY_SFC_LW_DWN&...&time-standard=LST
+
+# diário (repetidos nas 24h do dia)
+/api/temporal/daily/point?parameters=T2M_MAX,T2M_MIN,HDD18_3,CDD0,CDD10&...
+```
+
+**Mudanças de nome** em relação a Valladolid: `PRECTOT` → `PRECTOTCORR`, `ALLSKY` →
+`ALLSKY_SFC_LW_DWN`. Os graus-dia mantiveram o nome — e **vêm prontos da API**, não precisam ser
+derivados de `T2M`.
+
+Sem `time-standard=LST` os timestamps ficariam 3 horas defasados do relógio do medidor.
+
+### Calendário acadêmico (`HOLIDAY`)
+
+Fonte: Resolução CEPEC/UFG nº 1912/2024 (`Base Nova - Brasileira/CalendarioAcademicoUFG.pdf`).
+
+O dicionário de dados de Valladolid define `HOLIDAY` como *"Feriados e fim de semana"* — então
+**não é só feriado**. Aqui usamos a mesma definição, estendida para o **recesso pré-semestre**
+(as aulas de 2025/1 só começaram em **06/03**).
+
+```
+HOLIDAY = fim de semana  OU  feriado/ponto facultativo  OU  recesso pré-semestre
+```
+
+Feriados na janela: 18/04 (Paixão de Cristo), 21/04 (Tiradentes), 01/05 (Dia do Trabalho),
+11/05 (Aniversário de Aparecida de Goiânia), 24/05 (Padroeira de Goiânia).
+
+> Detalhe útil: os dois feriados **municipais** caíram em fim de semana em 2025, então a dúvida
+> sobre qual município se aplica (Goiânia × Aparecida) **não altera o resultado**.
+
+---
+
+## 6. Decisões de modelagem e o porquê de cada uma
+
+| Variável | Decisão | Motivo (medido nos dados) |
+|---|---|---|
+| `HDD18_3` | **Descartada** | Constante zero — em Goiânia a média diária nunca cai abaixo de 18,3 °C. Além de não informar nada, **quebraria o `MinMaxScaler`** (divisão por zero) |
+| `CDD10` | **Descartada** | Colinear perfeita com `CDD0` (r = 1,0000; diferença fixa de exatamente 10) |
+| `month_sin`, `month_cos` | **Fora das features** | Só 4 meses de série; os meses do teste nunca aparecem no treino |
+| `CORRENTE` | **Fora das features** | r = **+0,9998** com o target — cópia reescalada do consumo |
+| `POT_REAT` | **Fora das features** | r = **+0,9744** com o target |
+| `Tensão(kV)` | **Descartada** | Praticamente constante em 0,4 kV |
+
+**Target:** `ENERGY` (kWh/h) = média horária de `Dem.Ativa(kW)`. A média da potência na hora
+**é** a energia em kWh daquela hora.
+
+**Divisão:** cronológica **70/15/15** (não dá para separar por ano como em Valladolid).
+
+**Métricas:** **MAE e RMSE** como principais, **não MAPE**. Justificativa quantificada: com a
+mediana em ~1 kWh/h, um erro fixo de 1 kWh produziria **70% de MAPE nesta base** contra **0,7%
+em Valladolid** — o MAPE aqui mede mais a escala do prédio do que a qualidade do modelo.
+Reportamos também MAPE restrito às horas de prédio ativo (≥ 2 kWh).
+
+---
+
+## 7. Resultado da modelagem (primeira rodada)
+
+Arquitetura **idêntica** à de Valladolid, de propósito — mudar o modelo junto com a base
+impediria saber de onde vem a diferença.
+
+| Métrica | FCT/UFG | Valladolid A |
+|---|---|---|
+| R² | **−0,0019** | 0,8079 |
+| RMSE | 2,77 kWh | 31,14 kWh |
+| MAE | 2,20 kWh | 18,40 kWh |
+| MAPE (ativo) | 44,6 % | 10,91 % |
+
+**R² ≈ 0 significa que o modelo não supera chutar a média.** O baseline de mediana histórica
+ganha do LSTM no MAE (1,83 × 2,20).
+
+### Por que — diagnóstico nos dados
+
+- **Volume**: ~2.000 exemplos de treino contra 26.256 em Valladolid (**7,5%**), para uma rede de
+  123 mil parâmetros.
+- **Melhor epoch = 3.** A validação parou de melhorar quase imediatamente — a rede decora antes
+  de aprender algo generalizável.
+- **Desvio de distribuição**: treino com média 4,52 kWh/h contra 2,62 no teste. O pico de
+  51 kWh/h **só existe no treino**.
+- **Desequilíbrio de `HOLIDAY`**: 54% no treino contra 33% no teste — todo o recesso
+  pré-semestre caiu no treino.
+
+### Enquadramento
+
+Isso **é** o capítulo, não um fracasso: o trabalho mostra, com dados reais e metodologia
+controlada, que a mesma arquitetura que atinge R² 0,81 com 5 anos de histórico não generaliza
+com 4 meses. É resposta concreta à pergunta "quanto de histórico é necessário".
+
+### Caminhos em ordem de retorno esperado
+
+1. **Arquitetura menor** — 1 camada LSTM com 32–64 unidades
+2. **Transfer learning Valladolid → FCT** — ataca a causa raiz
+3. **Modelos mais simples** (MLR, RF, XGBoost) — costumam ganhar de redes neurais em bases
+   pequenas; se algum superar o LSTM, é conclusão relevante por si só
+4. **Treinar só no período letivo** (a partir de 06/03) — elimina o desequilíbrio de `HOLIDAY`
+
+---
+
+## 8. Arquivos produzidos
+
+### Notebooks (`Notebooks/`)
+
+| Arquivo | O que faz |
+|---|---|
+| `TCC_DADOS_BR.ipynb` | Tratamento da base FCT: recorte, kW→kWh, NASA POWER, `HOLIDAY`, features, diagnóstico. Gera `db_fct_geral_features.csv` |
+| `TCC_LSTM_BR.ipynb` | LSTM sobre a base FCT, mesma arquitetura de Valladolid, com baseline de mediana |
+
+Ambos foram **executados de ponta a ponta** para validação. Estão salvos sem saídas.
+
+### Dados (`Base Nova - Brasileira/`)
+
+| Arquivo | Conteúdo |
+|---|---|
+| `clima_nasa_fct.csv` | 3.336 linhas horárias, 9 variáveis climáticas (22/01 → 09/06) |
+| `calendario_holiday_fct.csv` | 3.336 linhas horárias: `DATE`, `HOLIDAY`, `descricao_feriado` |
+| `tensão-corrente-Geral-FCT-enriquecido.csv` | Cópia do arquivo original com clima e `HOLIDAY` anexados. As 8 colunas originais são **byte a byte idênticas** ao original |
+| `db_fct_geral_features.csv` | **Saída do `TCC_DADOS_BR.ipynb`** — 2.918 linhas horárias × 24 colunas, pronto para o modelo |
+
+> Atenção ao ler o arquivo `-enriquecido.csv`: as colunas originais usam **vírgula decimal** e as
+> novas usam **ponto**. Isso foi mantido de propósito para não alterar os dados que os autores da
+> medição já trataram.
+
+---
+
+## 9. Armadilhas técnicas que custaram tempo (para não repetir)
+
+- **`pd.read_csv` converte o texto `null` em `NaN` silenciosamente.** Ao copiar um arquivo
+  preservando-o intacto, use `keep_default_na=False`, senão os `null` viram campos vazios.
+- **Atribuir uma `Series` com índice diferente ao DataFrame produz colunas inteiras de `NaN`.**
+  O pandas alinha pelo índice. Ao construir um DataFrame com índice de datas a partir de um
+  DataFrame com índice numérico, converta com `.to_numpy()`.
+- **Nomes de arquivo com acento quebram em `bash -c` no Windows.** Use `glob.glob('*padrão*')`
+  dentro de um script `.py` em vez de digitar o nome direto na linha de comando.
+- **Saída linear do LSTM prevê energia negativa.** Nesta base 8,2% das previsões saíram
+  negativas (mínimo −3,99 kWh). Truncar em zero como pós-processamento.
+- Os notebooks da pasta rodam com caminho relativo a `Notebooks/` — os dados estão em
+  `../Base Principal - Valladolid/` e `../Base Nova - Brasileira/`.
+
+---
+
+## 10. Pendências
+
+- [ ] Confirmar com a fonte qual arquivo de Ala é o correto (os dois são idênticos) e por que a
+      Ala registra mais que o Quadro Geral. **Sem contato com os professores no momento** — as
+      Alas seguem descartadas.
+- [ ] Rodar os notebooks BR e decidir o enquadramento final do capítulo.
+- [ ] Testar arquitetura reduzida e transfer learning.

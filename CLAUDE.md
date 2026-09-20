@@ -8,7 +8,10 @@ Este é um TCC de graduação brasileiro. **Todo conteúdo de notebooks (markdow
 
 ## Roteiro atual
 
-O plano vivo do TCC II está em [PLANO_TCC_II.md](PLANO_TCC_II.md) na raiz — objetivos, as 6 etapas com detalhe de execução, insumos pendentes e dívidas técnicas. **Leia antes de começar qualquer tarefa nova** e mantenha atualizado conforme as etapas forem concluídas.
+Dois documentos na raiz, **leia os dois antes de começar qualquer tarefa nova** e mantenha atualizados:
+
+- [PLANO_TCC_II.md](PLANO_TCC_II.md) — **o que falta fazer**: objetivos, as 6 etapas com detalhe de execução, insumos pendentes e dívidas técnicas.
+- [NOTAS_TECNICAS.md](NOTAS_TECNICAS.md) — **o que já foi feito e o que aprendemos**: o que cada medidor da base brasileira mede, os problemas de integridade detectados (e por que as Alas foram descartadas), as decisões de modelagem com a evidência de cada uma, e as armadilhas técnicas que já custaram tempo.
 
 ## O que é este repositório
 
