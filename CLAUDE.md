@@ -31,6 +31,7 @@ Não há build, lint ou testes. O "teste" é rodar o notebook de ponta a ponta e
 
 1. **`Notebooks/TCC_DADOS.ipynb`** — pré-processamento. Lê `db_building_A.csv` ou `db_building_B.csv` (alternável por linha comentada). Faz: remoção de duplicatas de timestamp (horário de verão europeu → média dos 2 valores), reindex horário completo (2016-01-01 → 2020-12-31), interpolação temporal das contínuas + ffill das diárias, remoção de "erros de medição" (`ENERGY < 50`), e criação de features de calendário (`hour`, `day_of_week`, `month`, `is_weekend` + codificação cíclica seno/cosseno). Exporta `*_clean.csv` e `*_features.csv`.
 2. **`Notebooks/TCC_LSTM_2019_A.ipynb`** — **único notebook de modelagem**. LSTM sobre `db_building_A_features.csv`.
+3. **`Notebooks/TCC_COMPARACAO_MODELOS.ipynb`** e **`Notebooks/TCC_ANOMALIAS.ipynb`** — rodam no ambiente **`tcc_ml_env`** (kernel "TCC (ML classico)"), que não tem TensorFlow; o `tcc_env` tem scipy incompatível com statsmodels/`LinearRegression`. O LSTM entra neles por CSV, gerado pelo `Notebooks/exportar_previsoes_lstm.py` rodado no `tcc_env` (`--energia` para prever sobre uma série alterada, como a de anomalias simuladas). Para executar esses notebooks via nbconvert: `jupyter nbconvert` do `tcc_env` (o `tcc_ml_env` não tem nbconvert) — o kernel certo vem do metadata do notebook.
 
 ### Um notebook só — não recriar o notebook do Prédio B
 

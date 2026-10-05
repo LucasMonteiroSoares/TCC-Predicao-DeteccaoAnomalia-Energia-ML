@@ -279,7 +279,50 @@ Ambos foram **executados de ponta a ponta** para validação. Estão salvos sem 
 
 ---
 
-## 10. Pendências
+## 10. Detecção de anomalias — Flag A (`TCC_ANOMALIAS.ipynb`)
+
+### Desenho
+
+- **Três fases:** calibrar no 2019 original → validar numa cópia de 2019 com anomalias inseridas
+  → aplicar em **2020**, que o modelo nunca viu e contém o **lockdown da COVID** (estado de alarme
+  em 14/03/2020; a partir de 16/03 os dias úteis caem ao nível de fim de semana, e abril fica 46%
+  abaixo de 2019). É uma anomalia real com data conhecida.
+- **Base simulada:** 48 eventos = 4 tipos (degrau noturno, queda no expediente, deriva de
+  24–48 h, pico de 1 h) × 3 intensidades (20/40/80%) × 4 repetições, no máximo um por semana,
+  semente 42. Arquivo `anomalias_simuladas_2019.csv`, com colunas de gabarito.
+- **O LSTM é rodado de novo sobre a série simulada** (`exportar_previsoes_lstm.py --energia ...`).
+  Reaproveitar as previsões da série limpa seria errado: o modelo usa as 25 h anteriores como
+  entrada e passa a "acompanhar" uma anomalia longa, encolhendo o resíduo.
+- **Resíduo = real − previsão feita à meia-noite** para o dia inteiro (1 janela por dia).
+- **Flag A:** z-score robusto (mediana e 1,4826·MAD) **calibrado por hora do dia** — o erro
+  normal vai de σ ≈ 8 kWh de madrugada a ≈ 26 kWh à tarde —, limiar |z| > 3,5
+  (Iglewicz e Hoaglin, 1993), persistência de 3 em 4 h.
+
+### Resultado
+
+| Medida | Resultado |
+|---|---|
+| Detectados — 80% / 40% / 20% | 12/12 · 11/12 · 2/12 |
+| Picos isolados ignorados | 12/12 |
+| Atraso mediano — degrau, queda / deriva | 2 h / 14 h |
+| Alarmes falsos (2019 original) | 4,1 por mês |
+| Precisão na série simulada | 41% (76% descontando os alarmes que já existiam na original) |
+
+### O que aprendemos
+
+- **O piso de detecção (~40%) é imposto pelo erro do LSTM**, não pelo método: 20% fica em 2–3 σ.
+  Melhorar o preditor (Etapa 5) baixa o piso — liga as duas etapas.
+- **Os "alarmes falsos" são erros do próprio LSTM nas transições de calendário:** 33 dos 49 caem
+  em feriados/férias em dia útil ou no primeiro dia de trabalho depois (89 dos 363 dias); 9 em 11
+  dias de volta ao trabalho disparam. Fora disso, ~1,3 por mês.
+- **Efeito rebote:** 11 alarmes aparecem até 48 h depois de uma anomalia inserida, porque o LSTM
+  a carrega na janela de entrada para a previsão do dia seguinte.
+- **Limiar fixado em 3,5 de antemão.** Em 3,0 a detecção sobe de 69% para 81% com +1,3 alarme
+  falso/mês, mas escolher o limiar pela mesma tabela de avaliação seria otimismo.
+
+---
+
+## 11. Pendências
 
 - [ ] Confirmar com a fonte qual arquivo de Ala é o correto (os dois são idênticos) e por que a
       Ala registra mais que o Quadro Geral. **Sem contato com os professores no momento** — as

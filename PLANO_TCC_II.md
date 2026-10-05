@@ -128,6 +128,14 @@ Reaproveitar `create_sequences` e `inverse_transform_target` sem alteração. Mu
 
 ## Etapa 4 — Detecção de anomalias
 
+> **🟡 EM ANDAMENTO (out/2026).** Notebook `TCC_ANOMALIAS.ipynb` (roda no `tcc_ml_env`): base
+> simulada com 48 anomalias inseridas numa cópia de 2019 + **Flag A pronta e avaliada**. Resultado
+> e decisões em `NOTAS_TECNICAS.md`, Seção 10. Faltam: Flag B (SARIMA), Flag C (IQR sobre o
+> consumo bruto), combinação das flags e a fase 3 (aplicar em 2020, onde está o lockdown da
+> COVID). **Ajuste em relação ao plano abaixo:** z-score e IQR sobre o *mesmo* resíduo quase
+> sempre concordam, então as flags passaram a olhar sinais diferentes — A = resíduo do LSTM,
+> B = resíduo do SARIMA, C = consumo bruto contra o perfil histórico.
+
 **Objetivo.** Sinalizar consumo anormal a partir do erro do modelo. É o diferencial do TCC II.
 
 **Ideia central.** O resíduo (real − previsto) do conjunto de teste carrega o que o modelo não conseguiu explicar. Consumo anômalo aparece como resíduo grande e **persistente**.
