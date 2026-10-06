@@ -279,7 +279,7 @@ Ambos foram **executados de ponta a ponta** para validação. Estão salvos sem 
 
 ---
 
-## 10. Detecção de anomalias — Flag A (`TCC_ANOMALIAS.ipynb`)
+## 10. Detecção de anomalias — Flags A, B, C e combinação (`TCC_ANOMALIAS.ipynb`)
 
 ### Desenho
 
@@ -307,7 +307,6 @@ Ambos foram **executados de ponta a ponta** para validação. Estão salvos sem 
 | Picos isolados ignorados | 12/12 | 12/12 |
 | Atraso mediano — degrau, queda / deriva | 2 h / 14 h | 2 h / 18 h |
 | Alarmes falsos (2019 original) | 4,1 por mês | 4,7 por mês |
-| Precisão na série simulada | 41% | 35% (71% descontando os alarmes que já existiam na original) |
 
 O notebook está salvo com a execução do LSTM ajustado; a comparação entre os dois está na
 Seção 10 dele.
@@ -325,6 +324,68 @@ Seção 10 dele.
   a carrega na janela de entrada para a previsão do dia seguinte.
 - **Limiar fixado em 3,5 de antemão.** Em 3,0 a detecção sobe de 78% para 86% com +1,3 alarme
   falso/mês, mas escolher o limiar pela mesma tabela de avaliação seria otimismo.
+
+### Flags B e C e a combinação (out/2026)
+
+- **Flag B — SARIMAX(1,0,1)(1,1,1)₂₄** com o calendário como **24 indicadores de feriado (um por
+  hora)**, ajustado em out–dez/2018 (~4 min) e aplicado a 2019 com parâmetros fixos, previsão de
+  véspera. A forma do calendário foi escolhida **só com 2018** (ajuste ago–out, avaliação nov–dez):
+  `HOLIDAY` simples 25,5 kWh de MAE contra 11,5 com `HOLIDAY` por hora. Em 2019: MAE 22,0 (LSTM
+  18,0); correlação entre os resíduos dos dois = 0,42. Mesmo detector da Flag A (z robusto por
+  hora, 3,5, persistência 3/4).
+- **Flag C — cercas de Tukey (Q1 − 1,5·IQR, Q3 + 1,5·IQR)** sobre o consumo bruto, por hora × tipo
+  de dia (seg–sex normais + uma categoria para `HOLIDAY = 1`), histórico 2016–2018. Sem modelo.
+- **Combinação:** alarme quando ≥ 2 das 3 flags estão ativas na mesma hora.
+
+| | A (LSTM) | B (SARIMA) | C (IQR) | Combinação |
+|---|---|---|---|---|
+| Detectados 20 / 40 / 80% | 4 · 12 · 12 | 4 · 8 · 12 | 4 · 6 · 11 | 3 · 8 · 12 |
+| Detecção geral | **78%** | 67% | 58% | 64% |
+| Falsos/mês | 4,7 | 3,2 | 5,4 | **2,5** |
+
+- **As flags erram em lugares diferentes** (coincidem em 17–41% das horas de alarme): A nas voltas
+  ao trabalho (9 de 11), B nos fins de semana (12 vs 4 da A), C em feriados/férias (54 de 64).
+- **Combinação = metade dos falsos, menos sensibilidade.** A sozinha para triagem;
+  combinação para alarme a uma pessoa.
+- Feriados/férias seguem como a maior fonte de falsos em todos (20 dos 30 da combinação) — a
+  categoria `HOLIDAY = 1` mistura regimes de consumo muito diferentes.
+- **Regra de detecção corrigida:** só conta o alarme **novo** (ativo na simulada e não na original,
+  na mesma hora). Antes, um alarme pré-existente que coincidisse com a janela da anomalia contava
+  como detecção — isso inflava a C (64% → 58%) e a combinação (67% → 64%); A e B não mudaram.
+- O pico "detectado" pela B (1) e pela combinação (1): o pico completou uma janela em que duas horas
+  vizinhas já estavam acima do limiar (sozinho, não dispara pela persistência 3/4).
+- **Precisão retirada da apresentação (decisão dos autores, out/2026).** Era episódios que encostam
+  numa anomalia inserida ÷ total de episódios na série simulada. Saiu porque depende de quantas
+  anomalias inserimos (mais anomalias → precisão maior sem mudar o detector) e porque metade dos
+  alarmes "falsos" já existia no consumo real de 2019, sem rótulo para saber se eram problemas
+  reais. Métricas apresentadas: **detecção geral** e **alarmes falsos por mês**. Para referência:
+  exigir as 3 flags daria ~63% de precisão e 0,9 falso/mês, mas só 53% de detecção (6/12 a 40%).
+### Fase 3 — estudo de caso: o lockdown de 2020 (sem nenhum ajuste nos detectores)
+
+**Enquadramento combinado com os autores:** é um **estudo de caso**, não uma avaliação — um evento
+real, extremo e único, que ilustra o comportamento dos detectores e testa a calibração fora da
+amostra, mas não permite calcular taxas. O notebook tem, no fim da Seção 13, um balanço com
+vantagens, limitações e próximos passos (usar no texto do TCC).
+
+Limiares calibrados em 2019, cercas de 2016–2018, modelos treinados até 2018. Análise restrita a
+**fev–jun/2020** (a base não marca as férias de 2020 — ver Seção 12). LSTM em 2020: R² 0,82.
+
+| | A | B | C | Combinação |
+|---|---|---|---|---|
+| Alarmes nas 6 semanas antes (01/02–13/03) | 0 | 0 | 0 | 0 |
+| 1º alarme (estado de alarme: 14/03; 1º dia útil 16/03) | **16/03 14h** | 17/03 10h | 23/03 2h | 01/04 1h |
+| Dias úteis do lockdown com alarme (de 70) | 20 | 4 | **49** | 15 |
+
+- **Modelos detectam a mudança e depois se acostumam** (usam o consumo recente como entrada): o
+  SARIMA quase por completo; o LSTM em parte — segue ~30 kWh acima na média diária porque o
+  calendário diz "dia útil", e a A alarma de forma intermitente.
+- **A C demora (consumo caiu aos poucos dentro das cercas largas) mas não se acostuma**: 111 e
+  158 h de alarme em abril e maio, contra média de 37 h/mês em 2019.
+- **A votação ≥ 2 chegou 2 semanas atrasada** — a flag mais rápida e a mais persistente raramente
+  coincidem. Proposta (trabalho futuro): alarme de mudança (A/B) confirmado por alarme de estado (C).
+
+- Curiosidade de dado: há 1 hora de fim de semana com `HOLIDAY = 0` em 2016 (02/10), o que cria uma
+  145ª combinação na Flag C. Não aparece em 2019, sem efeito.
 
 ---
 
@@ -408,6 +469,15 @@ produz diff em 7 mil linhas sem mudança real; só essas 6 linhas foram trocadas
 separadas, e a última execução salva tinha **lido o B e exportado com o nome do A**. Quem rodasse
 o notebook como estava sobrescreveria a base do A com dados do B. Agora uma variável `PREDIO` no
 topo controla leitura e exportação.
+
+**`HOLIDAY` de 2020 muda de critério na base original (achado na fase 3):** em 2016–2019, 100% dos
+fins de semana têm `HOLIDAY = 1` e as férias acadêmicas são marcadas (jul/ago com ~22 dias úteis
+cada, recesso de Natal, Páscoa); em 2020, só 6% dos fins de semana e **nenhuma** férias — só os
+feriados oficiais. Nos dois prédios, já no arquivo cru. Corrigido no `TCC_DADOS.ipynb` só o
+inequívoco: **fins de semana de 2020 = 1** (restrito a 2020, nada de 2016–2019 muda; no A, só a
+coluna `HOLIDAY` dessas 2.352 linhas foi trocada). Férias de 2020 **não** reconstruídas (sem o
+calendário) → quem usar 2020 deve evitar jan e jul–dez. Com a correção, o R² do LSTM em 2020 subiu
+de 0,78 para 0,82.
 
 **Consequência:** o MAPE de 11,44% do Prédio B (notebook antigo, apagado) é inválido. A Tabela 2 do
 paper confirma: o LSTM deles tem MAPE de **19,36%** no Building 2 — só possível com os valores

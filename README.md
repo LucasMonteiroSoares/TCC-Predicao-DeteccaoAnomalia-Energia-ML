@@ -14,7 +14,7 @@ modelos e, na próxima etapa, detecção de anomalias.
 | 2 | `TCC_LSTM_2019_A.ipynb` | **Modelo principal**: LSTM no Prédio A de Valladolid, com o ajuste de hiperparâmetros | `tcc_env` |
 | 3 | `TCC_LSTM_2019_B.ipynb` | O mesmo LSTM, com a mesma configuração, no Prédio B | `tcc_env` |
 | 4 | `TCC_COMPARACAO_MODELOS.ipynb` | LSTM comparado com MLR, Random Forest, XGBoost e ensemble; comparação entre os prédios | `tcc_ml_env` |
-| 5 | `TCC_ANOMALIAS.ipynb` | Detecção de anomalias, validada com anomalias simuladas *(em andamento)* | `tcc_ml_env` |
+| 5 | `TCC_ANOMALIAS.ipynb` | Detecção de anomalias com três flags, validada com anomalias simuladas e aplicada ao lockdown de 2020 | `tcc_ml_env` |
 | 6 | `TCC_DADOS_BR.ipynb` | Tratamento da base brasileira (FCT/UFG) | `tcc_env` |
 | 7 | `TCC_LSTM_BR.ipynb` | O mesmo LSTM aplicado à base brasileira | `tcc_env` |
 
@@ -53,6 +53,7 @@ Base do paper de referência: dois prédios universitários, dados horários de 
 - `anomalias_simuladas_2019.csv` — cópia do consumo de 2019 com 48 anomalias inseridas e o
   gabarito de cada uma (gerada pelo `TCC_ANOMALIAS.ipynb`)
 - `lstm_previsoes_anomalias.csv` — previsões do LSTM sobre essa série simulada
+- `lstm_previsoes_2020.csv` — previsões do LSTM para 2020, ano em que se procura o lockdown
 
 ### `Base Nova - Brasileira/`
 

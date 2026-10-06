@@ -137,11 +137,11 @@ Reaproveitar `create_sequences` e `inverse_transform_target` sem alteração. Mu
 
 ## Etapa 4 — Detecção de anomalias
 
-> **🟡 EM ANDAMENTO (out/2026).** Notebook `TCC_ANOMALIAS.ipynb` (roda no `tcc_ml_env`): base
-> simulada com 48 anomalias inseridas numa cópia de 2019 + **Flag A pronta e avaliada**. Resultado
-> e decisões em `NOTAS_TECNICAS.md`, Seção 10. Faltam: Flag B (SARIMA), Flag C (IQR sobre o
-> consumo bruto), combinação das flags e a fase 3 (aplicar em 2020, onde está o lockdown da
-> COVID). **Ajuste em relação ao plano abaixo:** z-score e IQR sobre o *mesmo* resíduo quase
+> **✅ CONCLUÍDA (out/2026).** Notebook `TCC_ANOMALIAS.ipynb` (roda no `tcc_ml_env`): base
+> simulada com 48 anomalias inseridas numa cópia de 2019, **Flags A, B e C e a combinação (≥ 2)**,
+> e a **fase 3** — aplicação sem ajustes a 2020, onde a Flag A detectou o lockdown no 1º dia útil.
+> Resultado
+> e decisões em `NOTAS_TECNICAS.md`, Seção 10. **Ajuste em relação ao plano abaixo:** z-score e IQR sobre o *mesmo* resíduo quase
 > sempre concordam, então as flags passaram a olhar sinais diferentes — A = resíduo do LSTM,
 > B = resíduo do SARIMA, C = consumo bruto contra o perfil histórico.
 
