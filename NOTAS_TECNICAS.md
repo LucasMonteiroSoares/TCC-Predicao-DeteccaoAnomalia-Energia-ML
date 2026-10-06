@@ -326,8 +326,10 @@ Ambos foram **executados de ponta a ponta** para validação. Estão salvos sem 
 
 ## 11. Ajuste de hiperparâmetros do Prédio A (Etapa 5)
 
-**Protocolo:** `Notebooks/ajuste_hiperparametros.py` (roda no `tcc_env`, sem acompanhamento,
-retomável) → `Base Principal - Valladolid/ajuste_hiperparametros.csv`, uma linha por treino.
+**Protocolo:** script `ajuste_hiperparametros.py` (rodava no `tcc_env`, sem acompanhamento,
+retomável), gravando uma linha por treino em `ajuste_hiperparametros.csv`. **Os dois foram
+removidos do repo** depois de definida a configuração, para simplificar; estão no histórico do
+Git (commit `27513e2`). O processo completo, com as tabelas, está na Seção 7 do notebook.
 Escolha **só pelo MAPE da validação** (12/09 a 31/12/2018, mesmas horas em todas as
 configurações), 2 execuções por configuração. 2019 avaliado uma única vez, no notebook.
 
@@ -355,7 +357,7 @@ MAPE a margem é de 0,04 p.p. — dizer "empata no MAPE e supera nas demais" é 
 - **Armadilha do Keras 2.10:** `restore_best_weights` só restaura quando o EarlyStopping dispara.
   Treinos que batem no limite de epochs ficam com os pesos do último epoch. Descoberto no meio da
   busca; as execuções afetadas estão marcadas `pesos_do_melhor_epoch = False` no CSV e ficaram
-  fora da comparação. Agora o notebook e o script restauram manualmente.
+  fora da comparação. Agora o notebook restaura manualmente.
 - **No Prédio A, mesma semente → mesmo resultado** (a variação vem da semente, não de
   não-determinismo). Diferente da base brasileira.
 - Backup do modelo antigo (MSE) foi guardado fora do repo antes de sobrescrever o

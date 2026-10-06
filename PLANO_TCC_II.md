@@ -170,8 +170,9 @@ A flag C é o encaixe bonito do trabalho: o baseline que construímos para compa
 
 **Objetivo.** Extrair o melhor do modelo que já temos.
 
-> **🟡 PRIMEIRA RODADA CONCLUÍDA (out/2026).** Busca em `Notebooks/ajuste_hiperparametros.py`
-> (registro em `ajuste_hiperparametros.csv`), escolha só pela validação. Vencedora: **perda MAE**
+> **🟡 PRIMEIRA RODADA CONCLUÍDA (out/2026).** Busca feita por um script à parte, depois removido
+> (histórico do Git, commit `27513e2`; processo documentado na Seção 7 do `TCC_LSTM_2019_A.ipynb`),
+> escolha só pela validação. Vencedora: **perda MAE**
 > no lugar de MSE, limite de 150 epochs, resto igual. Teste 2019 (avaliado uma única vez):
 > **R² 0,8192 · RMSE 30,21 · MAE 17,26 · MAPE 10,14%** — supera o LSTM do paper nas quatro
 > métricas (MAPE por 0,04 p.p.). Detalhes em `NOTAS_TECNICAS.md`, Seção 11. **Pendente:**
