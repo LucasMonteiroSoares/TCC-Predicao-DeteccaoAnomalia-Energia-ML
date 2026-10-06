@@ -115,6 +115,13 @@ Reaproveitar `create_sequences` e `inverse_transform_target` sem alteração. Mu
 
 **Objetivo.** Situar o LSTM entre alternativas, como o paper faz.
 
+> **✅ FEITA para Valladolid A (out/2026), já com o LSTM ajustado da Etapa 5** —
+> `TCC_COMPARACAO_MODELOS.ipynb`. MAPE: RF 9,13% · XGBoost 9,52% · LSTM 10,14% · MLR 14,15% ·
+> baseline 19,87%, mesma ordem do paper. **Ensemble** LSTM + RF + XGBoost (média simples,
+> composição definida pelo ranking do paper, sem olhar o teste): **8,88%**, empate prático com o
+> XGBoost do paper (8,83%). O LSTM quase não contribui (RF + XGBoost sozinhos: 8,85%). Decidido
+> não rodar na FCT nem no Prédio B.
+
 **Modelos.** Alinhar com o paper de referência: **MLR, SVR, Random Forest e XGBoost**, mais dois que já teremos de graça — o **baseline de mediana** da Etapa 1 e o **SARIMA** da Etapa 4.
 
 **⚠️ Atenção.**

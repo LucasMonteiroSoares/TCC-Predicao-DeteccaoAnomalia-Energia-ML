@@ -363,6 +363,19 @@ MAPE a margem é de 0,04 p.p. — dizer "empata no MAPE e supera nas demais" é 
 - Backup do modelo antigo (MSE) foi guardado fora do repo antes de sobrescrever o
   `lstm_best_model.keras`.
 
+### Ensemble (`TCC_COMPARACAO_MODELOS.ipynb`, Seção 13)
+
+- **Composição fixada antes de ver o resultado:** LSTM + RF + XGBoost, média simples. Justificativa:
+  são os três mais bem colocados do paper entre os modelos que temos (MLR é o último). Escolher a
+  combinação ou ajustar pesos olhando 2019 seria otimizar sobre o teste.
+- **Resultado:** MAPE 8,88% · MAE 15,19 · RMSE 27,07 · R² 0,85 — melhor de todos os nossos, empate
+  prático com o XGBoost do paper (8,83 · 15,00 · 27,23 · 0,85). O ensemble do paper (7,85%) segue
+  ~1 p.p. à frente, mas combina cinco modelos, incluindo arquiteturas que não treinamos.
+- **O LSTM quase não contribui:** RF + XGBoost sozinhos dão 8,85%; com o LSTM, 8,88% (MAE melhora
+  0,06). Os erros dos três são muito correlacionados (0,76–0,83), sobra pouco para a média cancelar.
+- Com a perda MAE, a razão RMSE/MAE do LSTM subiu de 1,66 para 1,75 (igual ao XGBoost). O antigo
+  "indício de erros mais homogêneos no LSTM" do resumo da comparação foi retirado do texto.
+
 ---
 
 ## 12. Pendências
