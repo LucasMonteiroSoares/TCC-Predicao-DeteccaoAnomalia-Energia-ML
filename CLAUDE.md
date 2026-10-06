@@ -29,7 +29,7 @@ Não há build, lint ou testes. O "teste" é rodar o notebook de ponta a ponta e
 
 ## Pipeline de dados (ordem de execução)
 
-1. **`Notebooks/TCC_DADOS.ipynb`** — pré-processamento. Lê `db_building_A.csv` ou `db_building_B.csv` (alternável por linha comentada). Faz: remoção de duplicatas de timestamp (horário de verão europeu → média dos 2 valores), reindex horário completo (2016-01-01 → 2020-12-31), interpolação temporal das contínuas + ffill das diárias, remoção de "erros de medição" (`ENERGY < 50`), e criação de features de calendário (`hour`, `day_of_week`, `month`, `is_weekend` + codificação cíclica seno/cosseno). Exporta `*_clean.csv` e `*_features.csv`.
+1. **`Notebooks/TCC_DADOS.ipynb`** — pré-processamento. Lê `db_building_A.csv` ou `db_building_B.csv`, escolhido pela variável **`PREDIO`** no topo (ela controla também os nomes dos arquivos exportados — antes eram linhas comentadas separadas e o notebook chegou a ler o B e gravar com o nome do A). Faz: remoção de duplicatas de timestamp (horário de verão europeu → média dos 2 valores), reindex horário completo (2016-01-01 → 2020-12-31), interpolação temporal das contínuas + ffill das diárias, remoção de "erros de medição" = **só quedas isoladas** (hora abaixo de metade das duas vizinhas e de metade da mediana das 25 h ao redor; out/2026 — antes era `ENERGY < 50`), e criação de features de calendário (`hour`, `day_of_week`, `month`, `is_weekend` + codificação cíclica seno/cosseno). Exporta `*_clean.csv` e `*_features.csv`.
 2. **`Notebooks/TCC_LSTM_2019_A.ipynb`** — **único notebook de modelagem**. LSTM sobre `db_building_A_features.csv`.
 3. **`Notebooks/TCC_COMPARACAO_MODELOS.ipynb`** e **`Notebooks/TCC_ANOMALIAS.ipynb`** — rodam no ambiente **`tcc_ml_env`** (kernel "TCC (ML classico)"), que não tem TensorFlow; o `tcc_env` tem scipy incompatível com statsmodels/`LinearRegression`. O LSTM entra neles por CSV, gerado pelo `Notebooks/exportar_previsoes_lstm.py` rodado no `tcc_env` (`--energia` para prever sobre uma série alterada, como a de anomalias simuladas). Para executar esses notebooks via nbconvert: `jupyter nbconvert` do `tcc_env` (o `tcc_ml_env` não tem nbconvert) — o kernel certo vem do metadata do notebook.
 
@@ -39,7 +39,7 @@ Existia um `TCC_LSTM_2019_B .ipynb` (cópia do A apontada para o Prédio B). Ele
 
 - **Não sugira recriar o notebook do Prédio B** nem "espelhar as mudanças no B".
 - **Não duplique código em dois notebooks.** Se algo precisar rodar para os dois prédios, a solução é parametrizar dentro de um notebook só (ex.: variável `PREDIO = 'A'` no topo controlando o `read_csv`), não copiar células.
-- Para trocar de prédio hoje: mudar a linha do `pd.read_csv(...)` (e conferir qual está ativa antes de rodar).
+- Para trocar de prédio hoje: no `TCC_DADOS.ipynb`, a variável `PREDIO`; no `TCC_LSTM_2019_A.ipynb`, a linha do `pd.read_csv(...)` (conferir qual está ativa antes de rodar).
 
 ## Convenções do modelo LSTM (não quebrar sem motivo)
 
@@ -62,16 +62,16 @@ Métricas de comparação são sempre impressas lado a lado com os valores do pa
 
 ## Bases de dados
 
-- **`Base Principal - Valladolid/`** — dataset do paper de referência. Dois prédios universitários em Valladolid/Espanha, horário, 2016–2020 (5 anos). `db_building_{A,B}.csv` = cru; `db_building_{A,B}_features.csv` = saída do pré-processamento (energia + clima NASA POWER + feriados + features de calendário). Prédio A ~66–459 kWh; Prédio B ~50–259 kWh.
+- **`Base Principal - Valladolid/`** — dataset do paper de referência. Dois prédios universitários em Valladolid/Espanha, horário, 2016–2020 (5 anos). `db_building_{A,B}.csv` = cru; `db_building_{A,B}_features.csv` = saída do pré-processamento (energia + clima NASA POWER + feriados + features de calendário). Prédio A ~48–470 kWh; Prédio B ~6–259 kWh (mediana 50 — o consumo baixo do B é real: noites, fins de semana e férias).
 - **`Base Nova - Brasileira/`** — dados reais coletados (FCT). `tensão-corrente-Ala_{A,B}-FCT-limpo.txt` e `-Geral-`. Formato **diferente**: `;` como separador, vírgula decimal, data `dd/mm/aaaa`, **intervalo de 5 min**, período 22/01/2025 → 09/06/2025 (~4,5 meses, bem menor que Valladolid). Colunas: `Data;Hora;Dem.Ativa(kW);Dem.Reat.(kVAr);Tensão(kV);Corrente(A);Fat.Pot.;Fat.Carga(%)`. Contém `null` e longos trechos de zeros — precisa de limpeza/resampling próprios antes de usar no LSTM.
 
 ## Armadilhas conhecidas
 
-- O filtro `ENERGY < 50` em `TCC_DADOS.ipynb` foi calibrado para o **Prédio A**. No Prédio B ele apaga ~metade da série (o consumo base é menor) e a interpola — resultado provavelmente inválido. O próprio notebook tem um comentário reconhecendo que o limiar do Prédio B ainda não foi decidido.
+- ~~Filtro `ENERGY < 50`~~ **resolvido (out/2026):** ele apagava metade do Prédio B (22.062 horas). Trocado pelo critério de quedas isoladas, que corrige 2 horas no B e nenhuma no A em 2016–2019 (resultados do A inalterados). O `db_building_A_features.csv` teve só as 6 horas de 04/05/2020 restauradas (eram leituras reais do lockdown); o restante do arquivo é o original do Colab, de propósito — regerar localmente muda o último dígito de `hour_sin` (versão do NumPy) e gera diff em 7 mil linhas sem mudar nada de fato.
 - Não há `.gitignore`. Artefatos de execução que **não** deveriam ser commitados: `Notebooks/.ipynb_checkpoints/` e `lstm_best_model.keras` (do `ModelCheckpoint`). Os CSVs `*_features.csv` em `Base Principal - Valladolid/` **são** versionados de propósito (são a entrada do notebook de modelagem, já que o pré-processamento roda no Colab).
 
 ## Referência
 
-Mariano-Hernández et al. (2021), prédios de Valladolid. Alvos do paper (Prédio 1 / LSTM): R² 0.79, RMSE 32.26 kWh, MAE 17.74 kWh, MAPE 10.18%. Melhor modelo individual do paper: XGBoost (MAPE 8.83%); melhor ensemble: MAPE 7.85%. Resultado atual do repo (Prédio A, após a Etapa 5): **R² 0.8192, RMSE 30.21, MAE 17.26, MAPE 10.14%** — supera o LSTM do paper nas quatro métricas (no MAPE por apenas 0,04 p.p., na prática empate). Antes do ajuste: R² 0.8036, RMSE 31.48, MAE 18.96, MAPE 11.33%. (O Prédio B, num notebook anterior já apagado, dava MAPE ~11.4%, mas sob a ressalva do filtro `ENERGY < 50`.)
+Mariano-Hernández et al. (2021), prédios de Valladolid. Alvos do paper (Prédio 1 / LSTM): R² 0.79, RMSE 32.26 kWh, MAE 17.74 kWh, MAPE 10.18%. Melhor modelo individual do paper: XGBoost (MAPE 8.83%); melhor ensemble: MAPE 7.85%. Resultado atual do repo (Prédio A, após a Etapa 5): **R² 0.8192, RMSE 30.21, MAE 17.26, MAPE 10.14%** — supera o LSTM do paper nas quatro métricas (no MAPE por apenas 0,04 p.p., na prática empate). Antes do ajuste: R² 0.8036, RMSE 31.48, MAE 18.96, MAPE 11.33%. (O Prédio B, num notebook anterior já apagado, dava MAPE ~11.4%, mas sobre a base com metade da série interpolada pelo filtro antigo — número inválido; o `db_building_B_features.csv` foi regerado com o critério novo.)
 
 Repo: `github.com/LucasMonteiroSoares/TCC`.

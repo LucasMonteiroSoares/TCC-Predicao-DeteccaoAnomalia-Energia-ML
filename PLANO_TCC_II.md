@@ -31,13 +31,14 @@ Resultados já obtidos nos notebooks, comparados ao paper:
 
 | | R² | RMSE | MAE | MAPE |
 |---|---|---|---|---|
-| **Prédio A** (nosso) | 0,8079 | 31,14 kWh | 18,40 kWh | **10,91 %** |
+| **Prédio A — LSTM ajustado** (nosso, out/2026) | 0,8192 | 30,21 kWh | 17,26 kWh | **10,14 %** |
+| **Prédio A — ensemble LSTM+RF+XGBoost** (nosso) | 0,85 | 27,07 kWh | 15,19 kWh | **8,88 %** |
 | Prédio B (nosso) ⚠️ | 0,7989 | 13,91 kWh | 8,71 kWh | **11,44 %** |
 | Paper — LSTM | 0,79 | 32,26 kWh | 17,74 kWh | 10,18 % |
-| Paper — XGBoost (melhor individual) | — | — | — | 8,83 % |
+| Paper — XGBoost (melhor individual) | 0,85 | 27,23 kWh | 15,00 kWh | 8,83 % |
 | Paper — ensemble (melhor geral) | — | — | — | 7,85 % |
 
-⚠️ O número do Prédio B vem de um notebook já apagado e está sob suspeita (filtro `ENERGY < 50`) — ver [Dívidas técnicas](#dívidas-técnicas-conhecidas). O trabalho ativo é todo no Prédio A.
+⚠️ O número do Prédio B vem de um notebook já apagado e é **inválido**: foi obtido sobre a base em que o filtro antigo (`ENERGY < 50`) apagava metade da série. A base do B já foi regerada com o critério novo (ver [Dívidas técnicas](#dívidas-técnicas-conhecidas)); falta rodar o modelo nela.
 
 **Pipeline atual:** `TCC_DADOS.ipynb` (limpeza + features) → `db_building_{A,B}_features.csv` → `TCC_LSTM_2019_A.ipynb` (janela 25h → 24h, split 2016–2018 / teste 2019). **Um notebook de modelagem só** — o antigo `TCC_LSTM_2019_B .ipynb` foi apagado (mantê-lo em paralelo com o A só gerava divergência); o do Prédio B será recriado a partir do A quando ele estiver pronto.
 
@@ -182,9 +183,9 @@ A flag C é o encaixe bonito do trabalho: o baseline que construímos para compa
 > escolha só pela validação. Vencedora: **perda MAE**
 > no lugar de MSE, limite de 150 epochs, resto igual. Teste 2019 (avaliado uma única vez):
 > **R² 0,8192 · RMSE 30,21 · MAE 17,26 · MAPE 10,14%** — supera o LSTM do paper nas quatro
-> métricas (MAPE por 0,04 p.p.). Detalhes em `NOTAS_TECNICAS.md`, Seção 11. **Pendente:**
-> refazer `TCC_COMPARACAO_MODELOS.ipynb` e `TCC_ANOMALIAS.ipynb` com o modelo novo (os dois leem
-> as previsões do LSTM por CSV). Não testados ainda: unidades, camadas, dropout, janela de 168 h.
+> métricas (MAPE por 0,04 p.p.). Detalhes em `NOTAS_TECNICAS.md`, Seção 11. Comparação e
+> anomalias **já refeitas** com o modelo novo. Não testados: unidades, camadas, dropout, janela de
+> 168 h — retorno esperado pequeno, não priorizados.
 
 **Espaço de busca.**
 
@@ -225,7 +226,7 @@ Candidatos, em ordem de interesse:
 
 Não estão na numeração das etapas, mas afetam os resultados:
 
-- **⚠️ Limiar `ENERGY < 50` no Prédio B.** Em `TCC_DADOS.ipynb` esse filtro remove "erros de medição", mas foi calibrado para o Prédio A. No Prédio B ele apaga **~22 mil registros — metade da série** — e interpola tudo por cima, porque o consumo base do prédio é menor. O próprio notebook tem um comentário reconhecendo que o limiar do B ainda não foi decidido. **Isso põe em dúvida o MAPE de 11,44 % do Prédio B** (obtido num notebook anterior, já apagado), que provavelmente media uma série majoritariamente interpolada. Resolver antes de recriar o notebook do Prédio B.
+- **✅ RESOLVIDO (out/2026) — Limiar `ENERGY < 50` no Prédio B.** Trocado por "remover só quedas isoladas" (2 horas no B, 0 no A em 2016–2019); `TCC_DADOS.ipynb` agora usa a variável `PREDIO`. Detalhes em `NOTAS_TECNICAS.md`, Seção 12. Texto original: Em `TCC_DADOS.ipynb` esse filtro remove "erros de medição", mas foi calibrado para o Prédio A. No Prédio B ele apaga **~22 mil registros — metade da série** — e interpola tudo por cima, porque o consumo base do prédio é menor. O próprio notebook tem um comentário reconhecendo que o limiar do B ainda não foi decidido. **Isso põe em dúvida o MAPE de 11,44 % do Prédio B** (obtido num notebook anterior, já apagado), que provavelmente media uma série majoritariamente interpolada. Resolver antes de recriar o notebook do Prédio B.
 - **Caminhos relativos.** Os notebooks fazem `read_csv('db_building_A_features.csv')`, mas os CSVs vivem em `Base Principal - Valladolid/`.
 - **Alternância A/B por comentário.** Trocar de prédio exige comentar/descomentar linhas em pontos diferentes do notebook — fácil de errar e rodar meio A, meio B.
 - **Notebooks versionados com as saídas** (imagens em base64), o que incha os diffs. Avaliar limpar as saídas antes de commitar.

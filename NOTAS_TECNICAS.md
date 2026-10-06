@@ -295,32 +295,36 @@ Ambos foram **executados de ponta a ponta** para validação. Estão salvos sem 
   entrada e passa a "acompanhar" uma anomalia longa, encolhendo o resíduo.
 - **Resíduo = real − previsão feita à meia-noite** para o dia inteiro (1 janela por dia).
 - **Flag A:** z-score robusto (mediana e 1,4826·MAD) **calibrado por hora do dia** — o erro
-  normal vai de σ ≈ 8 kWh de madrugada a ≈ 26 kWh à tarde —, limiar |z| > 3,5
+  normal vai de σ ≈ 7 kWh de madrugada a ≈ 24 kWh no fim da tarde —, limiar |z| > 3,5
   (Iglewicz e Hoaglin, 1993), persistência de 3 em 4 h.
 
-### Resultado
+### Resultado (com o LSTM ajustado da Seção 11)
 
-| Medida | Resultado |
-|---|---|
-| Detectados — 80% / 40% / 20% | 12/12 · 11/12 · 2/12 |
-| Picos isolados ignorados | 12/12 |
-| Atraso mediano — degrau, queda / deriva | 2 h / 14 h |
-| Alarmes falsos (2019 original) | 4,1 por mês |
-| Precisão na série simulada | 41% (76% descontando os alarmes que já existiam na original) |
+| Medida | LSTM original (MSE) | **LSTM ajustado (MAE)** |
+|---|---|---|
+| Detectados — 80% / 40% / 20% | 12/12 · 11/12 · 2/12 | **12/12 · 12/12 · 4/12** |
+| Detecção geral | 69% | **78%** |
+| Picos isolados ignorados | 12/12 | 12/12 |
+| Atraso mediano — degrau, queda / deriva | 2 h / 14 h | 2 h / 18 h |
+| Alarmes falsos (2019 original) | 4,1 por mês | 4,7 por mês |
+| Precisão na série simulada | 41% | 35% (71% descontando os alarmes que já existiam na original) |
+
+O notebook está salvo com a execução do LSTM ajustado; a comparação entre os dois está na
+Seção 10 dele.
 
 ### O que aprendemos
 
-- **O piso de detecção (~40%) é imposto pelo erro do LSTM**, não pelo método: 20% fica em 2–3 σ.
-  Melhorar o preditor (Etapa 5) baixa o piso — liga as duas etapas.
-- **Os "alarmes falsos" são erros do próprio LSTM nas transições de calendário:** 33 dos 49 caem
+- **O piso de detecção (~40%) é imposto pelo erro do LSTM**, não pelo método: 20% fica entre 2 e
+  3,5 σ conforme a hora. **Comprovado:** com o preditor ajustado, σ médio caiu de 18,1 para
+  14,8 kWh e a detecção geral subiu de 69% para 78% — liga a Etapa 5 à Etapa 4.
+- **Os "alarmes falsos" são erros do próprio LSTM nas transições de calendário:** 37 dos 56 caem
   em feriados/férias em dia útil ou no primeiro dia de trabalho depois (89 dos 363 dias); 9 em 11
-  dias de volta ao trabalho disparam. Fora disso, ~1,3 por mês.
-- **Efeito rebote:** 11 alarmes aparecem até 48 h depois de uma anomalia inserida, porque o LSTM
+  dias de volta ao trabalho disparam. Fora disso, ~1,6 por mês. A troca da perda não resolveu
+  isso — por isso os falsos subiram um pouco.
+- **Efeito rebote:** 15 alarmes aparecem até 48 h depois de uma anomalia inserida, porque o LSTM
   a carrega na janela de entrada para a previsão do dia seguinte.
-- **Limiar fixado em 3,5 de antemão.** Em 3,0 a detecção sobe de 69% para 81% com +1,3 alarme
+- **Limiar fixado em 3,5 de antemão.** Em 3,0 a detecção sobe de 78% para 86% com +1,3 alarme
   falso/mês, mas escolher o limiar pela mesma tabela de avaliação seria otimismo.
-- ⚠️ **Estes números são do LSTM antigo (perda MSE).** Precisam ser refeitos com o modelo
-  ajustado da Seção 11.
 
 ---
 
@@ -378,7 +382,39 @@ MAPE a margem é de 0,04 p.p. — dizer "empata no MAPE e supera nas demais" é 
 
 ---
 
-## 12. Pendências
+## 12. Filtro de erro de medição e a base do Prédio B (`TCC_DADOS.ipynb`)
+
+**O problema.** O `TCC_DADOS.ipynb` tratava `ENERGY < 50` como erro de medição e interpolava por
+cima. No Prédio A isso não remove nada no período de modelagem. No **Prédio B removia 22.062
+horas — metade da série** —, porque 50 kWh é a mediana do consumo desse prédio. O
+`db_building_B_features.csv` antigo era, portanto, metade interpolação.
+
+**Evidência de que os valores baixos do B são reais:** 74–76% das horas de 0h a 4h e dos fins de
+semana ficam abaixo de 50 kWh (prédio vazio); os mínimos (5,6 kWh) caem nas férias de agosto e em
+feriados; não há zeros nem negativos; a maior sequência de valores idênticos é de 2 horas (nada
+de medidor travado).
+
+**Critério novo, para os dois prédios: remover só quedas isoladas** — hora abaixo de metade das
+duas vizinhas **e** de metade da mediana das 25 h ao redor (um prédio não desliga e religa em uma
+hora). Resultado: **2 horas no B** (08/03/2019 08h e 18/05/2020 20h) e **0 no A**.
+
+**Impacto no Prédio A: nenhum em 2016–2019** (verificado: valores idênticos). As 6 horas de
+04/05/2020 que o filtro antigo apagava eram leituras reais do lockdown e foram restauradas —
+relevante para a fase 3 da detecção de anomalias. O arquivo do A **não** foi regerado inteiro de
+propósito: regerar localmente muda o último dígito de `hour_sin` (NumPy diferente do Colab) e
+produz diff em 7 mil linhas sem mudança real; só essas 6 linhas foram trocadas.
+
+**Outro problema corrigido no mesmo notebook:** a troca de prédio era feita por linhas comentadas
+separadas, e a última execução salva tinha **lido o B e exportado com o nome do A**. Quem rodasse
+o notebook como estava sobrescreveria a base do A com dados do B. Agora uma variável `PREDIO` no
+topo controla leitura e exportação.
+
+**Consequência:** o MAPE de 11,44% do Prédio B (notebook antigo, apagado) é inválido. Falta rodar o
+modelo na base nova do B.
+
+---
+
+## 13. Pendências
 
 - [ ] Confirmar com a fonte qual arquivo de Ala é o correto (os dois são idênticos) e por que a
       Ala registra mais que o Quadro Geral. **Sem contato com os professores no momento** — as
