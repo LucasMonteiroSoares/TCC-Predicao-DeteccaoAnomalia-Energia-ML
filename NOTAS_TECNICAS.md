@@ -319,10 +319,51 @@ Ambos foram **executados de ponta a ponta** para validação. Estão salvos sem 
   a carrega na janela de entrada para a previsão do dia seguinte.
 - **Limiar fixado em 3,5 de antemão.** Em 3,0 a detecção sobe de 69% para 81% com +1,3 alarme
   falso/mês, mas escolher o limiar pela mesma tabela de avaliação seria otimismo.
+- ⚠️ **Estes números são do LSTM antigo (perda MSE).** Precisam ser refeitos com o modelo
+  ajustado da Seção 11.
 
 ---
 
-## 11. Pendências
+## 11. Ajuste de hiperparâmetros do Prédio A (Etapa 5)
+
+**Protocolo:** `Notebooks/ajuste_hiperparametros.py` (roda no `tcc_env`, sem acompanhamento,
+retomável) → `Base Principal - Valladolid/ajuste_hiperparametros.csv`, uma linha por treino.
+Escolha **só pelo MAPE da validação** (12/09 a 31/12/2018, mesmas horas em todas as
+configurações), 2 execuções por configuração. 2019 avaliado uma única vez, no notebook.
+
+**Por que o MAPE perdia antes:** metade dele vinha de fins de semana, feriados e férias (6,0 dos
+11,3 p.p.), e a perda MSE favorece os picos (onde já ganhávamos em RMSE).
+
+| Configuração (validação) | MAPE | MAE |
+|---|---|---|
+| **Perda MAE, janela 25 h** ← vencedora | **7,24%** | **12,75** |
+| Perda MAE, janela 48 h | 7,89% | 13,60 |
+| Perda MSE, janela 48 h | 8,73% | 14,69 |
+| Perda MSE, janela 25 h (original) | 8,94% | 15,28 |
+| Batch 64 (lr 1e-3 ou 3e-4) | 13,9–15,0% | — |
+
+**Teste 2019 (uma vez):** R² 0,8192 · RMSE 30,21 · MAE 17,26 · MAPE 10,14% (antes: 0,8036 ·
+31,48 · 18,96 · 11,33%). Supera o LSTM do paper (0,79 · 32,26 · 17,74 · 10,18%) nas quatro; no
+MAPE a margem é de 0,04 p.p. — dizer "empata no MAPE e supera nas demais" é o honesto.
+
+### O que aprendemos
+
+- **A função de perda foi a alavanca principal**, não a arquitetura nem a janela.
+- **Batch 64 é ruim nesta base** com qualquer lr testado: a validação piora a partir do epoch 5–8.
+- **Janela de 48 h não ajudou** com a perda MAE. A de 168 h não foi testada (2–4 h por treino em
+  CPU; a RTX 5070 da máquina não roda no TF 2.10 do Windows, que só suporta CUDA 11).
+- **Armadilha do Keras 2.10:** `restore_best_weights` só restaura quando o EarlyStopping dispara.
+  Treinos que batem no limite de epochs ficam com os pesos do último epoch. Descoberto no meio da
+  busca; as execuções afetadas estão marcadas `pesos_do_melhor_epoch = False` no CSV e ficaram
+  fora da comparação. Agora o notebook e o script restauram manualmente.
+- **No Prédio A, mesma semente → mesmo resultado** (a variação vem da semente, não de
+  não-determinismo). Diferente da base brasileira.
+- Backup do modelo antigo (MSE) foi guardado fora do repo antes de sobrescrever o
+  `lstm_best_model.keras`.
+
+---
+
+## 12. Pendências
 
 - [ ] Confirmar com a fonte qual arquivo de Ala é o correto (os dois são idênticos) e por que a
       Ala registra mais que o Quadro Geral. **Sem contato com os professores no momento** — as

@@ -48,7 +48,8 @@ Existia um `TCC_LSTM_2019_B .ipynb` (cópia do A apontada para o Prédio B). Ele
 - `FEATURE_COLS` é reordenado para **`ENERGY` no índice 0** (`TARGET_IDX = 0`); a desnormalização (`inverse_transform_target`) depende disso.
 - Janela deslizante: **`N_LAGS = 25`** (histórico), **`N_AHEAD = 24`** (previsão), estratégia **Direct Multi-Step** (Dense de 24 saídas, prevê o dia inteiro de uma vez).
 - Features de entrada seguem o paper: climáticas `T2M, T2M_MAX, ALLSKY` + calendário cíclico + `is_weekend, HOLIDAY` + `ENERGY`.
-- Arquitetura atual: `LSTM(128, return_sequences=True)` → `Dropout(0.2)` → `LSTM(64)` → `Dropout(0.2)` → `Dense(24, linear)`; `Adam(lr=1e-4)`, `loss='mse'`, `metrics=['mae']`; `epochs=100`, `batch_size=16`, `EarlyStopping(patience=15, restore_best_weights=True)` + `ModelCheckpoint('lstm_best_model.keras')`.
+- Arquitetura atual: `LSTM(128, return_sequences=True)` → `Dropout(0.2)` → `LSTM(64)` → `Dropout(0.2)` → `Dense(24, linear)`; `Adam(lr=1e-4)`, **`loss='mae'`**, `metrics=['mse']`; **`epochs=150`**, `batch_size=16`, `EarlyStopping(patience=15, restore_best_weights=True)` + `ModelCheckpoint('lstm_best_model.keras')`. A perda MAE e o limite de 150 vieram da busca de hiperparâmetros (Etapa 5, out/2026: `Notebooks/ajuste_hiperparametros.py` → `ajuste_hiperparametros.csv`), escolhida **só pela validação**.
+- **Armadilha do Keras 2.10:** `restore_best_weights=True` só restaura os melhores pesos quando o EarlyStopping **dispara**; se o treino bater no limite de epochs, ficam os pesos do último epoch. O notebook e o script de busca restauram manualmente nesse caso — manter isso em qualquer treino novo.
 - `SEED = 42` fixado em `np.random` e `tf.random`.
 
 ## Estilo dos notebooks
@@ -71,6 +72,6 @@ Métricas de comparação são sempre impressas lado a lado com os valores do pa
 
 ## Referência
 
-Mariano-Hernández et al. (2021), prédios de Valladolid. Alvos do paper (Prédio 1 / LSTM): R² 0.79, RMSE 32.26 kWh, MAE 17.74 kWh, MAPE 10.18%. Melhor modelo individual do paper: XGBoost (MAPE 8.83%); melhor ensemble: MAPE 7.85%. Resultado atual do repo (Prédio A): MAPE ~10.9%. (O Prédio B, num notebook anterior já apagado, dava MAPE ~11.4%, mas sob a ressalva do filtro `ENERGY < 50`.)
+Mariano-Hernández et al. (2021), prédios de Valladolid. Alvos do paper (Prédio 1 / LSTM): R² 0.79, RMSE 32.26 kWh, MAE 17.74 kWh, MAPE 10.18%. Melhor modelo individual do paper: XGBoost (MAPE 8.83%); melhor ensemble: MAPE 7.85%. Resultado atual do repo (Prédio A, após a Etapa 5): **R² 0.8192, RMSE 30.21, MAE 17.26, MAPE 10.14%** — supera o LSTM do paper nas quatro métricas (no MAPE por apenas 0,04 p.p., na prática empate). Antes do ajuste: R² 0.8036, RMSE 31.48, MAE 18.96, MAPE 11.33%. (O Prédio B, num notebook anterior já apagado, dava MAPE ~11.4%, mas sob a ressalva do filtro `ENERGY < 50`.)
 
 Repo: `github.com/LucasMonteiroSoares/TCC`.
