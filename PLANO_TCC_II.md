@@ -33,12 +33,13 @@ Resultados já obtidos nos notebooks, comparados ao paper:
 |---|---|---|---|---|
 | **Prédio A — LSTM ajustado** (nosso, out/2026) | 0,8192 | 30,21 kWh | 17,26 kWh | **10,14 %** |
 | **Prédio A — ensemble LSTM+RF+XGBoost** (nosso) | 0,85 | 27,07 kWh | 15,19 kWh | **8,88 %** |
-| Prédio B (nosso) ⚠️ | 0,7989 | 13,91 kWh | 8,71 kWh | **11,44 %** |
+| **Prédio B — LSTM** (nosso, mesma configuração do A) | 0,830 | 16,52 kWh | 10,05 kWh | **21,77 %** |
+| Paper — LSTM, Prédio B | 0,83 | 16,38 kWh | 9,33 kWh | 19,36 % |
 | Paper — LSTM | 0,79 | 32,26 kWh | 17,74 kWh | 10,18 % |
 | Paper — XGBoost (melhor individual) | 0,85 | 27,23 kWh | 15,00 kWh | 8,83 % |
 | Paper — ensemble (melhor geral) | — | — | — | 7,85 % |
 
-⚠️ O número do Prédio B vem de um notebook já apagado e é **inválido**: foi obtido sobre a base em que o filtro antigo (`ENERGY < 50`) apagava metade da série. A base do B já foi regerada com o critério novo (ver [Dívidas técnicas](#dívidas-técnicas-conhecidas)); falta rodar o modelo nela.
+O Prédio B foi rodado em out/2026 (`TCC_LSTM_2019_B.ipynb`) sobre a base regerada com o critério novo de erro de medição. O MAPE dele não se compara com o do A (o B consome ~40% do A); entre prédios, comparar pelo R².
 
 **Pipeline atual:** `TCC_DADOS.ipynb` (limpeza + features) → `db_building_{A,B}_features.csv` → `TCC_LSTM_2019_A.ipynb` (janela 25h → 24h, split 2016–2018 / teste 2019). **Um notebook de modelagem só** — o antigo `TCC_LSTM_2019_B .ipynb` foi apagado (mantê-lo em paralelo com o A só gerava divergência); o do Prédio B será recriado a partir do A quando ele estiver pronto.
 

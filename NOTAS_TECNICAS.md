@@ -409,8 +409,29 @@ separadas, e a última execução salva tinha **lido o B e exportado com o nome 
 o notebook como estava sobrescreveria a base do A com dados do B. Agora uma variável `PREDIO` no
 topo controla leitura e exportação.
 
-**Consequência:** o MAPE de 11,44% do Prédio B (notebook antigo, apagado) é inválido. Falta rodar o
-modelo na base nova do B.
+**Consequência:** o MAPE de 11,44% do Prédio B (notebook antigo, apagado) é inválido. A Tabela 2 do
+paper confirma: o LSTM deles tem MAPE de **19,36%** no Building 2 — só possível com os valores
+baixos mantidos na série.
+
+### Resultado no Prédio B (`TCC_LSTM_2019_B.ipynb`, recriado em out/2026)
+
+Mesma configuração do A, **sem busca própria** (para testar se ela generaliza):
+
+| | Nosso — B | Paper — B | Nosso — A | Paper — A |
+|---|---|---|---|---|
+| R² | **0,830** | 0,83 | 0,819 | 0,79 |
+| RMSE | 16,52 | 16,38 | 30,21 | 32,26 |
+| MAE | 10,05 | 9,33 | 17,26 | 17,74 |
+| MAPE | 21,77% | 19,36% | 10,14% | 10,18% |
+
+- **R² empata com o paper nos dois prédios** — a configuração generaliza em capacidade explicativa.
+- **Nas métricas de erro o B fica um pouco atrás** (MAE +0,72 kWh, MAPE +2,4 p.p.): o ajuste foi
+  feito olhando só o A. Busca própria no B = trabalho futuro.
+- MAPE e erros em kWh **não se comparam entre prédios** (B consome ~40% do A); usar R².
+- Baseline de mediana no B: R² 0,21 (no A, 0,55).
+- Referências do paper para o Building 2: melhor individual CNN 16,96%; melhor ensemble (C4)
+  15,14%. A comparação A × B está na Seção 14 do `TCC_COMPARACAO_MODELOS.ipynb`.
+- O B salva o modelo em `lstm_best_model_B.keras` para não sobrescrever o do A.
 
 ---
 

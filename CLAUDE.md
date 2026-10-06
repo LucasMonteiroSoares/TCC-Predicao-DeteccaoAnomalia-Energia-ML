@@ -30,16 +30,28 @@ Não há build, lint ou testes. O "teste" é rodar o notebook de ponta a ponta e
 ## Pipeline de dados (ordem de execução)
 
 1. **`Notebooks/TCC_DADOS.ipynb`** — pré-processamento. Lê `db_building_A.csv` ou `db_building_B.csv`, escolhido pela variável **`PREDIO`** no topo (ela controla também os nomes dos arquivos exportados — antes eram linhas comentadas separadas e o notebook chegou a ler o B e gravar com o nome do A). Faz: remoção de duplicatas de timestamp (horário de verão europeu → média dos 2 valores), reindex horário completo (2016-01-01 → 2020-12-31), interpolação temporal das contínuas + ffill das diárias, remoção de "erros de medição" = **só quedas isoladas** (hora abaixo de metade das duas vizinhas e de metade da mediana das 25 h ao redor; out/2026 — antes era `ENERGY < 50`), e criação de features de calendário (`hour`, `day_of_week`, `month`, `is_weekend` + codificação cíclica seno/cosseno). Exporta `*_clean.csv` e `*_features.csv`.
-2. **`Notebooks/TCC_LSTM_2019_A.ipynb`** — **único notebook de modelagem**. LSTM sobre `db_building_A_features.csv`.
+2. **`Notebooks/TCC_LSTM_2019_A.ipynb`** — notebook de modelagem **de referência** (Prédio A). **`Notebooks/TCC_LSTM_2019_B.ipynb`** — o mesmo modelo no Prédio B (recriado em out/2026 a partir do A, a pedido dos autores; ver seção abaixo).
 3. **`Notebooks/TCC_COMPARACAO_MODELOS.ipynb`** e **`Notebooks/TCC_ANOMALIAS.ipynb`** — rodam no ambiente **`tcc_ml_env`** (kernel "TCC (ML classico)"), que não tem TensorFlow; o `tcc_env` tem scipy incompatível com statsmodels/`LinearRegression`. O LSTM entra neles por CSV, gerado pelo `Notebooks/exportar_previsoes_lstm.py` rodado no `tcc_env` (`--energia` para prever sobre uma série alterada, como a de anomalias simuladas). Para executar esses notebooks via nbconvert: `jupyter nbconvert` do `tcc_env` (o `tcc_ml_env` não tem nbconvert) — o kernel certo vem do metadata do notebook.
 
-### Um notebook só — não recriar o notebook do Prédio B
+### Dois notebooks de modelagem: o A é a referência, o B é cópia dele
 
-Existia um `TCC_LSTM_2019_B .ipynb` (cópia do A apontada para o Prédio B). Ele foi **apagado de propósito** (set/2026): manter dois notebooks quase idênticos gerava divergência (o B ficava sempre desatualizado). Todo o desenvolvimento acontece **só no `TCC_LSTM_2019_A.ipynb`** até ele estar 100%. Só então os autores recriam o do Prédio B a partir dele.
+O `TCC_LSTM_2019_B.ipynb` já tinha existido e foi apagado em set/2026 porque ficava sempre
+desatualizado em relação ao A. Em out/2026, com o A concluído (Etapa 5), os autores **decidiram
+recriá-lo** para ter os resultados dos dois prédios salvos em notebooks separados.
 
-- **Não sugira recriar o notebook do Prédio B** nem "espelhar as mudanças no B".
-- **Não duplique código em dois notebooks.** Se algo precisar rodar para os dois prédios, a solução é parametrizar dentro de um notebook só (ex.: variável `PREDIO = 'A'` no topo controlando o `read_csv`), não copiar células.
-- Para trocar de prédio hoje: no `TCC_DADOS.ipynb`, a variável `PREDIO`; no `TCC_LSTM_2019_A.ipynb`, a linha do `pd.read_csv(...)` (conferir qual está ativa antes de rodar).
+- **Todo desenvolvimento acontece no A.** O B não recebe mudanças próprias de modelagem.
+- O B é o A com **apenas estas diferenças**: título e célula "Sobre este notebook"; `read_csv` de
+  `db_building_B_features.csv`; `ModelCheckpoint('lstm_best_model_B.keras')` (para **não
+  sobrescrever** o `lstm_best_model.keras` do A, que o `exportar_previsoes_lstm.py` usa); valores
+  de referência do paper do Building 2 (LSTM 0,83 · 16,38 · 9,33 · 19,36%; CNN 16,96%; ensemble
+  C4 15,14%); texto da Seção 7 dizendo que os hiperparâmetros vieram do A (sem a célula longa da
+  busca); item 5 do resumo; e o parágrafo de resultados do B no resumo.
+- **Se o A mudar, o B precisa ser refeito** com a mesma mudança — a forma mais segura é regerar o B
+  a partir do A aplicando só a lista acima. Avisar o usuário quando uma mudança no A deixar o B
+  desatualizado.
+- Fora isso, continua valendo: **não duplicar código em outros notebooks**; para rodar algo nos
+  dois prédios num notebook só, parametrizar (ex.: `PREDIO = 'A'`).
+- No `TCC_DADOS.ipynb` o prédio é escolhido pela variável `PREDIO`.
 
 ## Convenções do modelo LSTM (não quebrar sem motivo)
 

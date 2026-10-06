@@ -10,12 +10,13 @@ modelos e, na próxima etapa, detecção de anomalias.
 
 | # | Notebook | O que faz | Ambiente |
 |---|---|---|---|
-| 1 | `TCC_DADOS.ipynb` | Tratamento da base de Valladolid | `tcc_env` |
-| 2 | `TCC_LSTM_2019_A.ipynb` | **Modelo principal**: LSTM no Prédio A de Valladolid | `tcc_env` |
-| 3 | `TCC_COMPARACAO_MODELOS.ipynb` | LSTM comparado com MLR, Random Forest e XGBoost | `tcc_ml_env` |
-| 4 | `TCC_ANOMALIAS.ipynb` | Detecção de anomalias, validada com anomalias simuladas *(em andamento)* | `tcc_ml_env` |
-| 5 | `TCC_DADOS_BR.ipynb` | Tratamento da base brasileira (FCT/UFG) | `tcc_env` |
-| 6 | `TCC_LSTM_BR.ipynb` | O mesmo LSTM aplicado à base brasileira | `tcc_env` |
+| 1 | `TCC_DADOS.ipynb` | Tratamento da base de Valladolid (prédio escolhido pela variável `PREDIO`) | `tcc_env` |
+| 2 | `TCC_LSTM_2019_A.ipynb` | **Modelo principal**: LSTM no Prédio A de Valladolid, com o ajuste de hiperparâmetros | `tcc_env` |
+| 3 | `TCC_LSTM_2019_B.ipynb` | O mesmo LSTM, com a mesma configuração, no Prédio B | `tcc_env` |
+| 4 | `TCC_COMPARACAO_MODELOS.ipynb` | LSTM comparado com MLR, Random Forest, XGBoost e ensemble; comparação entre os prédios | `tcc_ml_env` |
+| 5 | `TCC_ANOMALIAS.ipynb` | Detecção de anomalias, validada com anomalias simuladas *(em andamento)* | `tcc_ml_env` |
+| 6 | `TCC_DADOS_BR.ipynb` | Tratamento da base brasileira (FCT/UFG) | `tcc_env` |
+| 7 | `TCC_LSTM_BR.ipynb` | O mesmo LSTM aplicado à base brasileira | `tcc_env` |
 
 ---
 
@@ -26,9 +27,12 @@ modelos e, na próxima etapa, detecção de anomalias.
 - **`TCC_DADOS.ipynb`** — limpa a base de Valladolid (duplicatas do horário de verão, lacunas,
   valores ausentes) e cria as variáveis de calendário. Gera os `*_features.csv`.
 - **`TCC_LSTM_2019_A.ipynb`** — treina o LSTM com 2016–2018 e testa em 2019. Inclui o baseline
-  de mediana histórica.
+  de mediana histórica e a descrição do ajuste de hiperparâmetros.
+- **`TCC_LSTM_2019_B.ipynb`** — cópia do notebook do A aplicada ao Prédio B, com os mesmos
+  hiperparâmetros (sem ajuste próprio).
 - **`TCC_COMPARACAO_MODELOS.ipynb`** — treina MLR, Random Forest e XGBoost com os hiperparâmetros
-  exatos do paper de referência e compara com o LSTM.
+  exatos do paper de referência, compara com o LSTM, combina os melhores num ensemble e compara
+  os resultados dos dois prédios.
 - **`TCC_ANOMALIAS.ipynb`** — detecta consumo anormal a partir do erro de previsão do LSTM. Para
   medir se o detector funciona, insere anomalias artificiais (com gabarito) numa cópia de 2019.
 - **`TCC_DADOS_BR.ipynb`** — trata a base da FCT: converte potência (kW) em energia horária (kWh),
